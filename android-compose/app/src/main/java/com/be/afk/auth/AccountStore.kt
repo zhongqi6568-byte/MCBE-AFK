@@ -91,6 +91,16 @@ object AccountStore {
         return saved
     }
 
+    /** 静默刷新后用新的序列化会话覆盖保存，账号身份字段保持不变。 */
+    @Synchronized
+    fun updateSerialized(ctx: Context, id: String, serialized: String) {
+        val current = list(ctx).toMutableList()
+        val idx = current.indexOfFirst { it.id == id }
+        if (idx < 0 || current[idx].serialized == serialized) return
+        current[idx] = current[idx].copy(serialized = serialized)
+        save(ctx, current)
+    }
+
     @Synchronized
     fun remove(ctx: Context, id: String) {
         val current = list(ctx).toMutableList()

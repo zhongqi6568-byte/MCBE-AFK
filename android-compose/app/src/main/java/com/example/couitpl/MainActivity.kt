@@ -1046,7 +1046,7 @@ private fun App() {
                     ) {
                         Spacer(Modifier.height(pad.calculateTopPadding() + 6.dp))
                         when (index) {
-                            0 -> InfoPage(curVer, infoTab)
+                            0 -> InfoPage(curVer, infoTab, active = selected == 0)
                             1 -> HomePage(
                                 accountId = homeAccountId,
                                 onOpenAccount = { homeAccountId = it },
@@ -1264,11 +1264,11 @@ private fun App() {
 /* ---------------- 第 1 页：信息 ---------------- */
 
 @Composable
-private fun InfoPage(curVer: String, infoTab: Int) {
+private fun InfoPage(curVer: String, infoTab: Int, active: Boolean = true) {
     when (infoTab) {
         1 -> ChatInfoPage()
         2 -> CoordinateInfoPage()
-        3 -> InventoryInfoPage()
+        3 -> InventoryInfoPage(active = active)
         else -> MainInfoPage(curVer)
     }
 }

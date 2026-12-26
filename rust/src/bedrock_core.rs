@@ -586,6 +586,7 @@ async fn run(
                             runtime_id = sg.target_runtime_id.0;
                             player_pos = sg.position;
                             player_rot = sg.rotation;
+                            state::clear_player_exp(name);
                             state::set_position(
                                 name,
                                 (sg.position.0 as f64, sg.position.1 as f64, sg.position.2 as f64),
@@ -638,6 +639,27 @@ async fn run(
                         P::MovePlayerPacket(mp) => {
                             player_pos = mp.position;
                             player_rot = mp.rotation;
+                        }
+                        P::UpdateAttributesPacket(ua) => {
+                            // 只认 bot 自己的属性，避免把其他实体的等级/经验写进来。
+                            if runtime_id != 0 && ua.target_runtime_id.0 == runtime_id {
+                                let mut level: Option<f32> = None;
+                                let mut progress: Option<f32> = None;
+                                for attr in &ua.attribute_list {
+                                    match attr.attribute_name.as_str() {
+                                        "minecraft:player.level" | "player.level" => {
+                                            level = Some(attr.current_value);
+                                        }
+                                        "minecraft:player.experience" | "player.experience" => {
+                                            progress = Some(attr.current_value);
+                                        }
+                                        _ => {}
+                                    }
+                                }
+                                if level.is_some() || progress.is_some() {
+                                    state::apply_player_exp(name, level, progress);
+                                }
+                            }
                         }
                         P::TextPacket(tp) => {
                             if let Some(line) = chat_line(&*tp) {

@@ -206,6 +206,7 @@ pub fn add_bot(config: BotConfig) {
             let keep_unique_runtime = std::mem::take(&mut slot.unique_runtime);
             let keep_item_names = std::mem::take(&mut slot.item_names);
             let keep_containers = std::mem::take(&mut slot.containers);
+            let keep_player_exp = slot.player_exp;
             let keep_selected_hotbar = slot.selected_hotbar;
             let keep_cursor = std::mem::take(&mut slot.cursor);
             let keep_cursor_origin = slot.cursor_origin;
@@ -232,6 +233,7 @@ pub fn add_bot(config: BotConfig) {
             slot.unique_runtime = keep_unique_runtime;
             slot.item_names = keep_item_names;
             slot.containers = keep_containers;
+            slot.player_exp = keep_player_exp;
             slot.selected_hotbar = keep_selected_hotbar;
             slot.cursor = keep_cursor;
             slot.cursor_origin = keep_cursor_origin;
@@ -340,6 +342,10 @@ pub struct InventorySnapshotView {
     pub selected_hotbar: i32,
     pub cursor: Option<InvSlotView>,
     pub inventory: Vec<InvSlotView>,
+    /// 玩家当前等级（服务端未下发时为 null）。
+    pub exp_level: Option<i32>,
+    /// 当前等级内经验进度 0.0~1.0（服务端未下发时为 null）。
+    pub exp_progress: Option<f32>,
 }
 
 pub fn inventory_json(name: &str) -> String {
@@ -358,6 +364,8 @@ pub fn inventory_json(name: &str) -> String {
         selected_hotbar: b.selected_hotbar,
         cursor,
         inventory,
+        exp_level: b.player_exp.level.map(|v| v.round() as i32),
+        exp_progress: b.player_exp.progress,
     };
     serde_json::to_string(&view).unwrap_or_else(|_| "null".to_string())
 }

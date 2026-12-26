@@ -305,10 +305,21 @@ pub enum InvEvent {
     },
 }
 
+/// 玩家经验属性（来自服务端 UpdateAttributesPacket）：
+/// `minecraft:player.level` 为当前等级，`minecraft:player.experience` 为当前等级内的
+/// 经验进度（0.0~1.0）。未收到对应属性时保持 None，界面显示 —。
+#[derive(Clone, Copy, Debug, Default)]
+pub struct PlayerExp {
+    pub level: Option<f32>,
+    pub progress: Option<f32>,
+}
+
 pub struct BotInfo {
     pub config: BotConfig,
     pub status: Status,
     pub position: Option<(f64, f64, f64)>,
+    /// 玩家经验（等级 / 当前等级内进度）。
+    pub player_exp: PlayerExp,
     /// 最近一次进入 Online 的本地时间戳（ms），0 = 当前不在线；用于前端算在线时长。
     pub online_since_ms: u64,
     /// 最近收到的服务器聊天（最多 200 条）。
@@ -363,6 +374,7 @@ impl BotInfo {
             config,
             status: Status::Offline,
             position: None,
+            player_exp: PlayerExp::default(),
             online_since_ms: 0,
             chat: VecDeque::new(),
             player_names: HashMap::new(),
@@ -494,6 +506,7 @@ pub fn set_status(name: &str, status: Status) {
         b.status = status;
         if status != Status::Online {
             b.position = None;
+            b.player_exp = PlayerExp::default();
             b.player_names.clear();
             b.player_uuid.clear();
             b.player_pos.clear();
@@ -1430,6 +1443,27 @@ pub fn set_position(name: &str, pos: (f64, f64, f64)) {
     let mut g = global().lock().unwrap_or_else(|e| e.into_inner());
     if let Some(b) = g.bots.iter_mut().find(|b| b.config.name.eq_ignore_ascii_case(name)) {
         b.position = Some(pos);
+    }
+}
+
+/// 应用玩家自身属性里的等级 / 经验进度（只覆盖本次包中出现的字段）。
+pub fn apply_player_exp(name: &str, level: Option<f32>, progress: Option<f32>) {
+    let mut g = global().lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(b) = g.bots.iter_mut().find(|b| b.config.name.eq_ignore_ascii_case(name)) {
+        if let Some(v) = level {
+            b.player_exp.level = Some(v.max(0.0));
+        }
+        if let Some(v) = progress {
+            b.player_exp.progress = Some(v.clamp(0.0, 1.0));
+        }
+    }
+}
+
+/// 新会话开始（StartGame）时清空旧会话的经验，等 UpdateAttributes 重新下发。
+pub fn clear_player_exp(name: &str) {
+    let mut g = global().lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(b) = g.bots.iter_mut().find(|b| b.config.name.eq_ignore_ascii_case(name)) {
+        b.player_exp = PlayerExp::default();
     }
 }
 

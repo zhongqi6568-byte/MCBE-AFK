@@ -1,6 +1,7 @@
 package com.be.afk.auth
 
 import android.util.Base64
+import com.be.afk.FileLog
 import com.be.afk.LogStore
 import com.google.gson.JsonParser
 import net.lenni0451.commons.httpclient.HttpClient
@@ -29,15 +30,20 @@ data class ExtractionResult(
     val creds: OnlineCreds?,
     /** Human-readable note, written into the core log for the detail page. */
     val diag: String,
+    /** 静默刷新后新的序列化会话；未发生刷新时为 null，由调用方回写 AccountStore。 */
+    val updatedSerialized: String? = null,
+    /** 本次提取是否真的触发了静默刷新。 */
+    val refreshed: Boolean = false,
 )
 
 object OnlineCredsExtractor {
     private const val GAME_VERSION = "1.21.110"
 
     /**
-     * Recover cached online identity from the serialized [BedrockAuthManager].
-     * [ExtractionResult.diag] carries the success/failure reason so it can be
-     * shown on the detail page; [creds] is null when falling back to offline.
+     * 恢复并静默刷新在线身份：反序列化 [BedrockAuthManager] 后调用 token holder 的
+     * `upToDate`，缓存过期时 MinecraftAuth 会自动用保存的 refreshToken 完成
+     * MSA -> Xbox -> Minecraft 换链；未过期时直接复用缓存，不发网络请求。
+     * [ExtractionResult.diag] 携带成功/失败原因；[creds] 为空表示无法建立在线身份。
      */
     fun fromSerialized(serialized: String, fallbackName: String): ExtractionResult {
         if (serialized.isBlank()) {
@@ -47,6 +53,7 @@ object OnlineCredsExtractor {
         }
         try {
             val http: HttpClient = MinecraftAuth.createHttpClient("be-afk/0.2 Android")
+                .setReadTimeout(15000)
             val json = JsonParser.parseString(serialized).asJsonObject
             val auth = BedrockAuthManager.fromJson(http, GAME_VERSION, json)
 
@@ -67,21 +74,48 @@ object OnlineCredsExtractor {
                 }
             val privB64 = Base64.encodeToString(padScalar(scalar.toByteArray()), Base64.NO_WRAP)
 
-            val token = auth.minecraftMultiplayerToken.cached?.token
+            // 静默刷新：过期才走网络，未过期直接用缓存。证书链与 multiplayer token
+            // 各自独立过期，两个 holder 都要 ensure 一遍。
+            val chain = auth.minecraftCertificateChain.upToDate
+            val mp = auth.minecraftMultiplayerToken.upToDate
+            val updated = BedrockAuthManager.toJson(auth).toString()
+            val refreshed = updated != serialized
+
+            val token = mp?.token
             if (token.isNullOrBlank()) {
-                val m = "Online: 缓存 multiplayer token 为空（旧账号未加载或已过期），回退离线"
+                val m = "Online: multiplayer token 为空（刷新未返回有效 token），回退离线"
                 LogStore.error(m); return ExtractionResult(null, m)
             }
 
-            val chain = auth.minecraftCertificateChain.cached
             val xuid = chain?.identityXuid.orEmpty()
             val name = chain?.identityDisplayName ?: fallbackName
 
-            val m = "Online: 凭证提取成功（xuid=$xuid, name=$name）"
-            LogStore.info(m)
-            return ExtractionResult(OnlineCreds(privB64, token, xuid, name), m)
+            val m = if (refreshed) {
+                "Online: 登录凭证已静默刷新（xuid=$xuid, name=$name）"
+            } else {
+                "Online: 凭证有效，无需刷新（xuid=$xuid, name=$name）"
+            }
+            if (refreshed) {
+                LogStore.info(m)
+            } else {
+                FileLog.info(m)
+            }
+            return ExtractionResult(
+                OnlineCreds(privB64, token, xuid, name),
+                m,
+                updatedSerialized = if (refreshed) updated else null,
+                refreshed = refreshed,
+            )
         } catch (t: Throwable) {
-            val m = "Online: 提取凭证异常：${t.javaClass.simpleName}: ${t.message}"
+            val raw = "${t.message.orEmpty()} ${t.cause?.message.orEmpty()}"
+            val m = if (raw.contains("refresh token", true) ||
+                raw.contains("invalid_grant", true) ||
+                raw.contains("expired", true)
+            ) {
+                "Online: 登录凭证已过期且无法静默刷新，请重新登录该账号（${t.javaClass.simpleName}: ${t.message}）"
+            } else {
+                "Online: 静默刷新/提取凭证失败：${t.javaClass.simpleName}: ${t.message}"
+            }
             LogStore.error(m)
             return ExtractionResult(null, m)
         }

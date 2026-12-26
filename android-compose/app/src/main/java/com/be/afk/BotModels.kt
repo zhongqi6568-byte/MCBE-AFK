@@ -2,6 +2,7 @@ package com.be.afk
 
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.roundToLong
 
 /** 一条服务器聊天消息（来自内核 TextPacket 解析）。 */
 data class ChatLine(val id: Long, val time: String, val text: String)
@@ -47,17 +48,47 @@ data class InvSlot(
     }
 }
 
-/** 背包页轻量快照（内核 inventory_json，只含一个账号的背包 + 光标）。 */
+/** 升级到下一级所需经验（原版曲线：0-14 级 2L+7；15-29 级 5L-38；30 级起 9L-158）。 */
+private fun xpNeededForNextLevel(level: Int): Long {
+    val l = level.coerceAtLeast(0).toLong()
+    return when {
+        l < 15 -> 2L * l + 7L
+        l < 30 -> 5L * l - 38L
+        else -> 9L * l - 158L
+    }
+}
+
+/** 从 0 级升到指定等级所需的累计经验（原版公式）。 */
+private fun totalXpForLevel(level: Int): Long {
+    val l = level.coerceAtLeast(0).toDouble()
+    return when {
+        level <= 16 -> (l * l + 6.0 * l).toLong()
+        level <= 31 -> (2.5 * l * l - 40.5 * l + 360.0).toLong()
+        else -> (4.5 * l * l - 162.5 * l + 2220.0).toLong()
+    }
+}
+
+/** 背包页轻量快照（内核 inventory_json，只含一个账号的背包 + 光标 + 经验属性）。 */
 data class InvSnapshot(
     val status: String,
     val online: Boolean,
     val selectedHotbar: Int,
     val cursor: InvSlot?,
     val inventory: List<InvSlot>,
+    val expLevel: Int? = null,
+    val expProgress: Float? = null,
 ) {
     /** 按 (container, slot) 快速查找物品。 */
     fun slotMap(): Map<Pair<Int, Int>, InvSlot> =
         inventory.associateBy { it.container to it.slot }
+
+    /** 按原版经验曲线换算的总经验值；服务端未下发等级时为 null。 */
+    val expTotal: Long?
+        get() {
+            val lvl = expLevel ?: return null
+            val p = (expProgress ?: 0f).coerceIn(0f, 1f)
+            return totalXpForLevel(lvl) + (p * xpNeededForNextLevel(lvl)).roundToLong()
+        }
 
     companion object {
         fun parse(json: String?): InvSnapshot? {
@@ -73,12 +104,24 @@ data class InvSnapshot(
                 val cursor = o.optJSONObject("cursor")?.let {
                     InvSlot.parse(it, forcedContainer = -1, forcedSlot = 0)
                 }
+                val expLevel = if (o.has("exp_level") && !o.isNull("exp_level")) {
+                    o.optInt("exp_level")
+                } else {
+                    null
+                }
+                val expProgress = if (o.has("exp_progress") && !o.isNull("exp_progress")) {
+                    o.optDouble("exp_progress").toFloat()
+                } else {
+                    null
+                }
                 InvSnapshot(
                     status = o.optString("status", "offline"),
                     online = o.optBoolean("online", false),
                     selectedHotbar = o.optInt("selected_hotbar", 0),
                     cursor = cursor,
                     inventory = list,
+                    expLevel = expLevel,
+                    expProgress = expProgress,
                 )
             } catch (_: Throwable) {
                 null

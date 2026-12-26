@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.mutableStateOf
 import com.be.afk.auth.AccountStore
 import com.be.afk.auth.AuthAccount
+import com.be.afk.auth.ExtractionResult
 import com.be.afk.auth.OnlineCredsExtractor
 import org.json.JSONObject
 
@@ -74,12 +75,34 @@ object BotStore {
     }
 
     /**
+     * 静默刷新指定账号的登录凭证：过期时自动换链并回写 AccountStore，未过期时复用缓存。
+     * 调用方应在 IO 线程执行。
+     */
+    fun refreshCredentials(ctx: Context, account: AuthAccount): ExtractionResult = runCatching {
+        FileLog.info("refreshCredentials: ${account.gamertag}")
+        val result = OnlineCredsExtractor.fromSerialized(account.serialized, account.gamertag)
+        FileLog.info(
+            "refreshCredentials online=${result.creds != null} refreshed=${result.refreshed} diag=${result.diag}",
+        )
+        if (result.creds != null && result.updatedSerialized != null) {
+            AccountStore.updateSerialized(ctx.applicationContext, account.id, result.updatedSerialized)
+            refreshAuthAccounts(ctx)
+        }
+        result
+    }.getOrElse { t ->
+        val m = "Online: 刷新登录凭证异常：${t.javaClass.simpleName}: ${t.message}"
+        FileLog.error("refreshCredentials failed: ${t.javaClass.name}: ${t.message}")
+        LogStore.error(m)
+        ExtractionResult(null, m)
+    }
+
+    /**
      * Push the account + saved AFK config to the Rust core as a BotConfig.
      * Field names match the Rust `state::BotConfig` (serde).
      */
-    fun pushBot(account: AuthAccount, cfg: AfkConfig) = runCatching {
+    fun pushBot(ctx: Context, account: AuthAccount, cfg: AfkConfig) = runCatching {
         FileLog.info("pushBot: ${account.gamertag} host=${cfg.host}:${cfg.port} protocol=${cfg.protocol}")
-        val result = OnlineCredsExtractor.fromSerialized(account.serialized, account.gamertag)
+        val result = refreshCredentials(ctx, account)
         FileLog.info("pushBot creds online=${result.creds != null} diag=${result.diag ?: "-"}")
         val json = JSONObject().apply {
             put("name", account.gamertag)

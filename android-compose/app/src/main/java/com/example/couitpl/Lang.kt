@@ -213,6 +213,21 @@ object Strings {
     val removeAccount get() = pick("移除账号", "移除帳號", "移除帳號", "Remove account")
     val afkStatus get() = pick("挂机状态", "掛機狀態", "掛機狀態", "AFK status")
     val noOutput get() = pick("暂无输出", "暫無輸出", "暫無輸出", "No output")
+    val refreshLogin get() = pick("刷新登录凭证", "重新整理登入憑證", "重新整理登入憑證", "Refresh sign-in")
+    val refreshLoginHint get() = pick(
+        "静默刷新该账号的 Microsoft 登录凭证，无需重新选择账号",
+        "靜默重新整理該帳號的 Microsoft 登入憑證，無需重新選擇帳號",
+        "靜默重新整理該帳號的 Microsoft 登入憑證，無需重新選擇帳號",
+        "Silently refresh this account's Microsoft sign-in without choosing the account again",
+    )
+    val refreshingLogin get() = pick("正在静默刷新登录凭证…", "正在靜默重新整理登入憑證…", "正在靜默重新整理登入憑證…", "Silently refreshing sign-in…")
+    val refreshLoginDone get() = pick("登录凭证已刷新", "登入憑證已重新整理", "登入憑證已重新整理", "Sign-in refreshed")
+    val refreshLoginFailed get() = pick(
+        "登录凭证刷新失败，请重新登录该账号",
+        "登入憑證重新整理失敗，請重新登入該帳號",
+        "登入憑證重新整理失敗，請重新登入該帳號",
+        "Failed to refresh sign-in. Please sign in to this account again.",
+    )
     fun removeConfirm(name: String) = pick(
         "确定要把 $name 从本机移除吗？该账号的挂机配置也会一并清除。",
         "確定要把 $name 從本機移除嗎？該帳號的掛機設定也會一併清除。",
@@ -356,6 +371,10 @@ object Strings {
 
     /* ---------------- 背包页 ---------------- */
     val inventoryLabel get() = pick("背包", "背包", "背包", "Inventory")
+    val experienceTotal get() = pick("经验总数值", "經驗總數值", "經驗總數值", "Total experience")
+    val experienceLevel get() = pick("等级", "等級", "等級", "Level")
+    val experiencePercent get() = pick("百分比", "百分比", "百分比", "Percentage")
+    val experienceTotalValue get() = pick("总数值", "總數值", "總數值", "Total value")
     val syncingInventory get() = pick("正在同步背包…", "正在同步背包…", "正在同步背包…", "Syncing inventory…")
     val accountStatus get() = pick("账号状态", "帳號狀態", "帳號狀態", "Account status")
     val inventoryShowAfterOnline get() = pick(

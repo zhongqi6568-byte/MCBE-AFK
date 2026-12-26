@@ -69,6 +69,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 
@@ -352,19 +353,21 @@ private fun invItemName(meta: InvMeta?, raw: String): String {
  * 长按物品拆出一半到光标，按住滑动到目标格松手即可移动；拆完后也可以继续点按移动。
  */
 @Composable
-internal fun InventoryInfoPage() {
+internal fun InventoryInfoPage(active: Boolean = true) {
     val ctx = LocalContext.current
     val onlineNames = BotStore.authAccounts.value
         .filter { BotStore.botByGamertag(it.gamertag)?.status.equals("online", true) }
         .map { it.gamertag }
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     val current = picked?.takeIf { it in onlineNames } ?: onlineNames.firstOrNull()
+    val foreground = AppVisibility.visible.value
 
     DisposableEffect(Unit) {
         onDispose { InvIcons.clear() }
     }
     LaunchedEffect(current) {
-        if (current == null) InvIcons.clear()
+        // 切换账号：先卸载上一个账号的全部物品图标，再重新加载新账号的图标
+        InvIcons.clear()
     }
 
     Group(showDividers = false) {
@@ -379,23 +382,17 @@ internal fun InventoryInfoPage() {
         }
     }
 
-    if (current == null) {
-        Group(Strings.inventoryLabel) {
-            item { InfoRow("", Strings.noOnlineAccounts) }
-        }
-        return
-    }
-
     val metas by produceState<Map<String, InvMeta>>(emptyMap()) {
         value = withContext(Dispatchers.IO) { InvAssets.load(ctx) }
     }
 
-    // 背包页独立高频轮询：只取一个账号的背包 + 光标，150ms 刷新一次，交互反馈及时且开销很小。
+    // 背包页独立高频轮询：只取一个账号的背包 + 光标 + 经验值，150ms 刷新一次。
+    // 仅在「背包信息」处于前台可见时轮询；切到其他信息卡片、其他页面或退后台都会取消并清空，
+    // 回来后再重新加载。
     var invSnap by remember(current) { mutableStateOf<InvSnapshot?>(null) }
-    LaunchedEffect(current) {
-        // 切换账号：先卸载上一个账号的全部物品图标，再重新加载新账号的图标
-        InvIcons.clear()
+    LaunchedEffect(current, active, foreground) {
         invSnap = null
+        if (current == null || !active || !foreground) return@LaunchedEffect
         while (isActive) {
             val json = withContext(Dispatchers.IO) {
                 runCatching { NativeBridge.inventory(current) }.getOrNull()
@@ -406,6 +403,39 @@ internal fun InventoryInfoPage() {
     }
 
     val snap = invSnap
+
+    // 经验总数值卡片：夹在切换玩家卡片与背包 UI 卡片之间，随账号切换与实时轮询刷新。
+    val expSnap = snap?.takeIf { it.online }
+    Group(Strings.experienceTotal) {
+        item {
+            InfoRow(
+                title = Strings.experienceLevel,
+                value = expSnap?.expLevel?.toString() ?: "—",
+            )
+        }
+        item {
+            InfoRow(
+                title = Strings.experiencePercent,
+                value = expSnap?.expProgress?.let {
+                    String.format(Locale.ROOT, "%.1f%%", it.coerceIn(0f, 1f) * 100f)
+                } ?: "—",
+            )
+        }
+        item {
+            InfoRow(
+                title = Strings.experienceTotalValue,
+                value = expSnap?.expTotal?.toString() ?: "—",
+            )
+        }
+    }
+
+    if (current == null) {
+        Group(Strings.inventoryLabel) {
+            item { InfoRow("", Strings.noOnlineAccounts) }
+        }
+        return
+    }
+
     if (snap == null) {
         Group(Strings.inventoryLabel) {
             item { InfoRow("", Strings.syncingInventory) }

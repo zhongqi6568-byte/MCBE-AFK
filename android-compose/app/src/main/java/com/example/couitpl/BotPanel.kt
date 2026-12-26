@@ -29,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +72,7 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -142,7 +144,7 @@ fun BotHomePanel(onOpenAccount: (AuthAccount) -> Unit) {
                                         continue
                                     }
                                     val cfg = AfkConfigStore.get(ctx, a.id)
-                                    BotStore.pushBot(a, cfg)
+                                    BotStore.pushBot(ctx, a, cfg)
                                     BotStore.startBot(a)
                                     LogStore.info(
                                         Strings.logStartAfk(a.gamertag, cfg.host, cfg.port, cfg.protocol),
@@ -228,6 +230,7 @@ fun AccountSettingsPage(account: AuthAccount, onBack: () -> Unit) {
     var joinDelay by remember(account.id) { mutableStateOf(saved.joinDelay.toString()) }
     var protocol by remember(account.id) { mutableStateOf(saved.protocol) }
     var showRemoveConfirm by remember { mutableStateOf(false) }
+    var refreshing by remember(account.id) { mutableStateOf(false) }
     val localOutput = remember(account.id) { mutableStateListOf<String>() }
     val stamp = remember { SimpleDateFormat("HH:mm:ss", Locale.ROOT) }
 
@@ -239,6 +242,14 @@ fun AccountSettingsPage(account: AuthAccount, onBack: () -> Unit) {
     fun appendOutput(line: String) {
         localOutput.add("[${stamp.format(Date())}] $line")
         while (localOutput.size > 50) localOutput.removeAt(0)
+    }
+
+    // 点击账号进入本页时自动静默刷新一次登录凭证（未过期时直接复用缓存，不弹微软页面）
+    LaunchedEffect(account.id) {
+        refreshing = true
+        val result = withContext(Dispatchers.IO) { BotStore.refreshCredentials(ctx, account) }
+        refreshing = false
+        if (result.creds == null) appendOutput(Strings.refreshLoginFailed)
     }
 
     // 收集当前输入为配置（与旧界面相同的默认值与范围约束）
@@ -302,6 +313,31 @@ fun AccountSettingsPage(account: AuthAccount, onBack: () -> Unit) {
                         onSelectedIndexChange = { protocol = ProtocolVersions.all[it].protocol },
                         title = Strings.protocolMc,
                         cancelButtonText = Strings.cancel,
+                    )
+                }
+            }
+
+            // 登录凭证：静默刷新（过期才走网络；失败需重新登录该账号）
+            Group {
+                item {
+                    ArrowPreference(
+                        title = if (refreshing) Strings.refreshingLogin else Strings.refreshLogin,
+                        summary = Strings.refreshLoginHint,
+                        onClick = {
+                            if (!refreshing) {
+                                refreshing = true
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) {
+                                        BotStore.refreshCredentials(ctx, account)
+                                    }
+                                    refreshing = false
+                                    appendOutput(
+                                        if (result.creds != null) Strings.refreshLoginDone
+                                        else Strings.refreshLoginFailed,
+                                    )
+                                }
+                            }
+                        },
                     )
                 }
             }
@@ -385,7 +421,7 @@ fun AccountSettingsPage(account: AuthAccount, onBack: () -> Unit) {
                                     AfkConfigStore.save(ctx, account.id, cfg)
                                     // 凭证提取与 Rust 启动都放到 IO 线程，避免阻塞主线程造成 ANR。
                                     scope.launch(Dispatchers.IO) {
-                                        BotStore.pushBot(account, cfg)
+                                        BotStore.pushBot(ctx, account, cfg)
                                         BotStore.startBot(account)
                                     }
                                     LogStore.info(

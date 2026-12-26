@@ -1,7 +1,7 @@
 # BE 挂机 Bot 开发与修复全记录
 
 > 安卓端 Minecraft 基岩版（BE）协议层挂机 Bot：Kotlin Compose 壳 + Rust cdylib 纯协议内核。
-> **当前版本：0.9.46 / versionCode 58。** 本文历史记录保留，但涉及路径/版本/功能的部分已按 2026-12-26 当前源码更新；构建、改代码与验证以 `HANDOFF.md` 为准。
+> **当前版本：0.9.48 / versionCode 60。** 本文历史记录保留，但涉及路径/版本/功能的部分已按 2026-12-26 当前源码更新；构建、改代码与验证以 `HANDOFF.md` 为准。
 > 本文汇总**项目目标、选型决策、实现方式、已实现行为、演进改动过程、每条 bug 的现象/根因/定位手段/修复方式、编码约定、构建纪律与待办**，供接手 AI 或新对话框快速对齐。
 > 状态口径：每条结论标注 **【已真机验证】/【编译通过，待真机验证】/【未完成】**，不把编译通过当成真机修好。
 > 记录基准：2026-12-25 源码。
@@ -411,7 +411,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 
 ### 8.3 Android 包
 - 签名：`android-compose/beafk.keystore`，别名 `androiddebug`，密码 `android`（**公开仓库前请移除或换新密钥**）。
-- 版本：versionCode 58 / versionName 0.9.46；`minSdk = 29`（Android 10+）（以 `app/build.gradle.kts` 为准）。
+- 版本：versionCode 60 / versionName 0.9.48；`minSdk = 29`（Android 10+）（以 `app/build.gradle.kts` 为准）。
 - 打包纪律：显式取 `app/build/outputs/apk/release/app-release.apk`；交付前 `aapt dump badging` 核对版本、`unzip -l` 核对内嵌 so；禁止 `find outputs/apk | head -1`。
 - 本机相关、需按环境修改：`local.properties`（sdk.dir）、`rust/.cargo/config.toml`（NDK 路径）。当前 `settings.gradle.kts` 无外部 composite build。
 
@@ -562,6 +562,14 @@ adb pull /sdcard/BotsFile/BotsLog/be_afk.log .   # 需先开启详细日志
 - 用户重新上传 `新图标.zip`：解压后唯一文件名为 `新图标.png`（扩展名小写 png，而非大写 `新图标.PNG`，已核对并反思记录）；图片 144×144 RGBA，绿色/棕色像素底 + 白色 `>`/`=` 终端提示符。
 - 图标资源改名为 `@mipmap/ic_launcher_mcbe`（避免桌面缓存旧资源）：`mipmap-*/ic_launcher_mcbe.png` 为整图按 48/72/96/144/192 最近邻缩放；`mipmap-*/ic_launcher_mcbe_foreground.png` 为 108dp 透明画布中央放置 90dp 图标，保证自适应裁切后白色符号完整可见；`mipmap-anydpi-v26/ic_launcher_mcbe.xml` 使用背景色 `#86D562`（取自图标绿色底）+ 前景；`values/ic_launcher_colors.xml` 同步改名；Manifest `icon`/`roundIcon` 指向新资源；删除上一版 `ic_launcher_afk*` 资源。
 - 版本迭代：`0.9.45 / 57` → `0.9.46 / 58`；README 与三份文档版本号同步更新，功能未改动；精简版 norefs 源码继续去除签名与 keystore。
+
+### 9.2.17 经验值卡片与登录凭证静默刷新（0.9.47 / versionCode 59）
+- **经验值卡片**：Rust 内核监听 `UpdateAttributesPacket` 中 bot 自身的 `minecraft:player.level` / `minecraft:player.experience`，经 `PlayerExp` 状态写入 `inventory_json`（`exp_level` / `exp_progress`）；背包信息页在切换玩家卡片与背包 UI 之间新增「经验总数值」卡片，显示等级、百分比、按原版经验曲线换算的总数值，150ms 实时轮询；切到其他信息卡片、其他页面或退后台时取消轮询并清空加载，回来重载。
+- **登录凭证静默刷新**：`OnlineCredsExtractor` 反序列化会话后对证书链与 multiplayer token 调用 `upToDate`，过期自动用 refreshToken 换链并回写 `AccountStore`；进入账号页自动刷新一次，账号页新增「刷新登录凭证」入口，启动挂机/全部上线前也会自动静默刷新，无需再在微软页面重选账号。
+- 多语言新增四套文案；版本 `0.9.46 / 58` → `0.9.47 / 59`，APK 与两份源码包同步更新。
+
+### 9.2.18 更换 u.png 图标（0.9.48 / versionCode 60）
+- 解压 `u.zip` 得到 `u.png`（600×600），生成 `@mipmap/ic_launcher_u` 五套传统图标与自适应前景（108dp 画布中央 90dp，背景 `#86D562`），Manifest 更新并删除旧 `ic_launcher_mcbe*`；版本 `0.9.47 / 59` → `0.9.48 / 60`，仅图标与版本/文档更新。
 
 ### 9.3 功能待补
 - [x] 背包 Phase 2：物品移动/拆分（ItemStackRequest，0.9.38 已完成）；

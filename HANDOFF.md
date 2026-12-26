@@ -1,7 +1,7 @@
 # HANDOFF：be-afk 项目接手与改动指南
 
 > 面向完全的新手：照着本文可以编译、运行、调试，并完成常见的功能修改。
-> 当前版本：**0.9.46 / versionCode 58**（见 `android-compose/app/build.gradle.kts`；`minSdk = 29`，最低支持 Android 10）。
+> 当前版本：**0.9.48 / versionCode 60**（见 `android-compose/app/build.gradle.kts`；`minSdk = 29`，最低支持 Android 10）。
 > 支持协议：**1.26.0 ~ 1.26.70 全部正式版**（协议号 924 / 944 / 975 / 1001 / 2168 / 2169 / 2193 / 2225 / 2259）。
 
 ---
@@ -640,3 +640,24 @@ adb shell tail -n 50 /sdcard/BotsFile/BotsLog/be_afk.log      # 需开启详细�
 adb shell ls -lR /sdcard/BotsFile/ChatMessages/
 adb logcat -d -s be_afk be_afk_auth AndroidRuntime | tail -n 100
 ```
+
+
+---
+
+## 0.9.47 / versionCode 59（经验值卡片 + 登录凭证静默刷新）
+
+- **经验值链路（Rust）**：`state.rs` 新增 `PlayerExp`（`level` / `progress`，默认 `None`）并挂到 `BotInfo.player_exp`；`bedrock_core.rs` 处理 `UpdateAttributesPacket`，只接受 `target_runtime_id == runtime_id` 的 bot 自身属性，解析 `minecraft:player.level`（兼容 `player.level`）与 `minecraft:player.experience`（兼容 `player.experience`）；`StartGamePacket` 与离开 Online 时清空旧经验；`runtime.rs` 的 `inventory_json` 增加 `exp_level`、`exp_progress` 字段；`add_bot` 替换同账号时保留 `player_exp`。
+- **经验值卡片（Kotlin）**：`BotModels.kt` 的 `InvSnapshot` 解析 `exp_level` / `exp_progress`，`expTotal` 按原版经验曲线计算（升级所需：0-14 级 `2L+7`、15-29 级 `5L-38`、30 级起 `9L-158`；累计：≤16 级 `L²+6L`、17-31 级 `2.5L²-40.5L+360`、≥32 级 `4.5L²-162.5L+2220`）；`InventoryPage.kt` 在切换账号卡片与背包 UI 之间新增 `Group(Strings.experienceTotal)`，显示等级、百分比、总数值；`LaunchedEffect(current, active, foreground)` 驱动 150ms 轮询，切到其他信息卡片（`infoTab` 变化）/其他页面（`selected != 0`）或退后台（`AppVisibility.visible` 为 false）即取消并清空 `invSnap`，回来重载；`MainActivity.InfoPage` 增加 `active` 参数传入。
+- **登录凭证静默刷新**：`OnlineCreds.kt` 的 `fromSerialized` 改为反序列化后对 `minecraftCertificateChain` 与 `minecraftMultiplayerToken` 调用 `upToDate`，过期时由 MinecraftAuth 自动使用保存的 refreshToken 完成 MSA→Xbox→Minecraft 换链，未过期直接用缓存；`ExtractionResult` 增加 `updatedSerialized` / `refreshed`；`AccountStore.updateSerialized` 回写新会话；`BotStore.refreshCredentials` + `pushBot(ctx, account, cfg)` 在启动/全部上线前自动静默刷新；账号设置页进入时自动刷新一次，并新增「刷新登录凭证」`ArrowPreference` 手动入口。
+- **多语言**：`Lang.kt` 增加经验卡片与刷新登录凭证的四语言文案（zh-CN / zh-TW / zh-HK / en-US）。
+- **验证**：Rust `cargo +1.101.0 check --target aarch64-linux-android` 通过，release `libbe_afk.so`（34M，已拷入 `jniLibs/arm64-v8a`）；Gradle `assembleRelease` 通过，APK `0.9.47 / versionCode 59`。
+
+
+---
+
+## 0.9.48 / versionCode 60（更换 u.png 图标）
+
+- 解压用户上传的 `u.zip`，核对文件名为 `u.png`（600×600 RGB，绿色/棕色像素底 + 白色终端提示符），按要求替换应用图标；
+- 图标资源改名为新的 `@mipmap/ic_launcher_u`：`mipmap-*/ic_launcher_u.png` 为 48/72/96/144/192 传统图标，`mipmap-*/ic_launcher_u_foreground.png` 为 108dp 画布中央 90dp 前景（透明背景），`mipmap-anydpi-v26/ic_launcher_u.xml` 使用背景色 `#86D562`（取自 u.png 左上角绿色 #86D562），Manifest `icon`/`roundIcon` 同步指向新资源；删除上一版 `ic_launcher_mcbe*` 资源；
+- 版本迭代：`0.9.47 / 59` → `0.9.48 / 60`，README 与三份文档同步更新；功能无改动，精简版源码仍去除签名与 keystore；
+- 验证：Gradle `assembleRelease` 通过，APK `0.9.48 / versionCode 60`。

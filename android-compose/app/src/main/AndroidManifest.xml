@@ -28,8 +28,8 @@
     <application
         android:name=".BotApp"
         android:label="BE 挂机"
-        android:icon="@mipmap/ic_launcher_mcbe"
-        android:roundIcon="@mipmap/ic_launcher_mcbe"
+        android:icon="@mipmap/ic_launcher_u"
+        android:roundIcon="@mipmap/ic_launcher_u"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         android:hardwareAccelerated="true"
         android:allowBackup="false"
