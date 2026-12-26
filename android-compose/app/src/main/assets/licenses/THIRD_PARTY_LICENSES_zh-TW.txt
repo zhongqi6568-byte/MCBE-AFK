@@ -1,0 +1,67 @@
+第三方開源授權
+================
+
+本應用程式（「be-afk」）包含或連結以下第三方開源軟體。下列授權適用於相應元件。完整授權文本可在所附網址查看。
+
+1. AndroidX / Jetpack Compose
+   元件：androidx.compose.*、androidx.activity:activity-compose、androidx.core:core
+   授權：Apache License 2.0
+   版權：The Android Open Source Project
+   網址：https://developer.android.com/jetpack/androidx
+
+2. Kotlin 標準函式庫與 kotlinx.coroutines
+   元件：org.jetbrains.kotlin:kotlin-stdlib、org.jetbrains.kotlinx:kotlinx-coroutines-*
+   授權：Apache License 2.0
+   版權：JetBrains s.r.o. 及 Kotlin 程式語言貢獻者
+   網址：https://kotlinlang.org/
+
+3. Compose COUI UI
+   元件：io.github.suqi8.coui.kmp:coui-ui-android、coui-preference-android、coui-blur-android
+   授權：Apache License 2.0
+   版權：2025 compose-coui-ui 貢獻者
+   網址：https://github.com/suqi8/coui
+
+4. Backdrop 與 Shapes
+   元件：io.github.kyant0:backdrop、io.github.kyant0:shapes
+   授權：Apache License 2.0
+   版權：Kyant0
+   網址：https://github.com/Kyant0/AndroidLiquidGlass
+
+5. MinecraftAuth
+   元件：com.github.RaphiMC:MinecraftAuth
+   授權：GNU Lesser General Public License v3.0（LGPL-3.0）
+   版權：RaphiMC
+   網址：https://github.com/RaphiMC/MinecraftAuth
+
+6. lenni0451 commons
+   元件：net.lenni0451.commons:httpclient、net.lenni0451.commons:gson
+   授權：MIT License
+   版權：2023 Lenni0451
+   網址：https://github.com/lenni0451/commons
+
+7. Gson
+   元件：com.google.code.gson:gson
+   授權：Apache License 2.0
+   版權：Google Inc.
+   網址：https://github.com/google/gson
+
+8. bedrock-rs
+   元件：bedrock-rs（bedrock、raknet-tokio 及相關 crate）
+   授權：Apache License 2.0
+   版權：bedrock-rs 貢獻者
+   網址：https://github.com/bedrock-crustaceans/bedrock-rs
+
+9. Rust 依賴
+   元件：tokio、serde、serde_json、jni、uuid、reqwest、rustls、p256、p384、sha2、base64 及其傳遞依賴 crate
+   授權：Apache License 2.0 和/或 MIT License
+   網址：https://crates.io/
+
+10. LeviLauncher（參考）
+    用途：僅參考 Microsoft OAuth 授權碼流程與帳號儲存配置
+    授權：Apache License 2.0
+    版權：LeviLauncher 貢獻者
+
+授權文本
+- Apache License 2.0：http://www.apache.org/licenses/LICENSE-2.0
+- GNU Lesser General Public License v3.0：https://www.gnu.org/licenses/lgpl-3.0.html
+- MIT License：https://opensource.org/licenses/MIT
