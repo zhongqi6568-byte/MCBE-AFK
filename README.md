@@ -4,7 +4,7 @@
 
 **Android Minecraft Bedrock Edition AFK Bot · 安卓我的世界基岩版挂机机器人**
 
-[![Version](https://img.shields.io/badge/version-0.9.58-blue?style=for-the-badge)](https://github.com/zhongqi6568-byte/MCBE-AFK/releases)
+[![Version](https://img.shields.io/badge/version-0.9.61-blue?style=for-the-badge)](https://github.com/zhongqi6568-byte/MCBE-AFK/releases)
 [![Platform](https://img.shields.io/badge/platform-Android%2010%2B-green?style=for-the-badge&logo=android)](https://developer.android.com)
 [![Protocol](https://img.shields.io/badge/protocol-1.26.00~1.26.70-orange?style=for-the-badge)](https://minecraft.wiki)
 [![License](https://img.shields.io/badge/license-Apache--2.0-red?style=for-the-badge)](LICENSE)
@@ -28,12 +28,13 @@
 
 - 作者：**zhongqi**
 - 仓库：<https://github.com/zhongqi6568-byte/MCBE-AFK>
-- 当前版本：**0.9.58**
+- 当前版本：**0.9.61**
 - 支持协议：**1.26.00 ~ 1.26.70**（1.26.0 / 1.26.10 / 1.26.20 / 1.26.30 / 1.26.40 / 1.26.44 / 1.26.45 / 1.26.50 / 1.26.60 / 1.26.70）
 
 ### 主要功能
 
 - **微软正版账号登录**：App 内完成 Microsoft OAuth 授权，支持多账号保存与切换。
+- **首次启动使用须知**：首次启动弹出 COUI 原生 `OverlayDialog` 对话框，说明需获取「所有文件访问」权限、请勿使用刚注册的 Microsoft 账号登录（容易被风控锁定，建议注册 2~3 个月后再用）以及免责声明（无视后果与作者无关）；点「不同意并退出」、按返回键或关闭窗口均视为不同意并直接退出应用，同意后才跳转权限页；同意后不再重复弹出。
 - **多账号挂机**：每个账号独立配置服务器地址、端口、协议版本、重连区间和全部上线间隔。
 - **首页快捷操作**：账号/登录卡片与挂机列表之间提供 **全部上线** 与 **全部下线（强制下线）** 两个按钮；深色模式透明材质，浅色模式自动切换为可见按钮配色，支持背景模糊与按压缩放。
 - **信息页**：
@@ -55,7 +56,7 @@
 ### 使用说明
 
 1. 下载并安装最新 `MCBE-AFK-X.X.XX.apk`。
-2. 首次启动授予通知、存储等所需权限。
+2. 首次启动会弹出 COUI 原生「使用须知」对话框：请阅读权限说明、账号风险提示（不要使用刚注册的 Microsoft 账号登录，建议注册 2~3 个月后再用）与免责声明；点击「不同意并退出」、按返回键或关闭窗口都会直接退出应用，点击「同意并前往授权」后跳转授予所有文件访问等所需权限。
 3. 首页登录微软账号，点击账号进入挂机设置，填写服务器地址、端口与协议版本并保存。
 4. 点击「启动挂机」或首页「全部上线」开始挂机；「全部下线」会强制停止全部账号。
 5. 日志保存在 `/storage/emulated/0/BotsFile/BotsLog/`，聊天记录保存在 `/storage/emulated/0/BotsFile/ChatMessages/<账号名>/`。
@@ -124,12 +125,13 @@ be-afk/
 
 - 作者：**zhongqi**
 - 倉庫：<https://github.com/zhongqi6568-byte/MCBE-AFK>
-- 目前版本：**0.9.58**
+- 目前版本：**0.9.61**
 - 支援協定：**1.26.00 ~ 1.26.70**（1.26.0 / 1.26.10 / 1.26.20 / 1.26.30 / 1.26.40 / 1.26.44 / 1.26.45 / 1.26.50 / 1.26.60 / 1.26.70）
 
 ### 主要功能
 
 - **微軟正版帳號登入**：App 內完成 Microsoft OAuth 授權，支援多帳號儲存與切換。
+- **首次啟動使用須知**：首次啟動彈出 COUI 原生 `OverlayDialog` 對話框，說明需取得「所有檔案存取」權限、請勿使用剛註冊的 Microsoft 帳號登入（容易被風控鎖定，建議註冊 2~3 個月後再用）以及免責聲明（無視後果與作者無關）；點「不同意並退出」、按返回鍵或關閉視窗均視為不同意並直接退出應用，同意後才跳轉權限頁；同意後不再重複彈出。
 - **多帳號掛機**：每個帳號獨立設定伺服器位址、連接埠、協定版本、重連區間與全部上線間隔。
 - **首頁快捷操作**：帳號/登入卡片與掛機列表之間提供 **全部上線** 與 **全部下線（強制下線）** 兩個按鈕；深色模式透明材質，淺色模式自動切換為可見按鈕配色，支援背景模糊與按壓縮放。
 - **資訊頁**：
@@ -151,7 +153,7 @@ be-afk/
 ### 使用說明
 
 1. 下載並安裝最新 `MCBE-AFK-X.X.XX.apk`。
-2. 首次啟動授予通知、儲存等所需權限。
+2. 首次啟動會彈出 COUI 原生「使用須知」對話框：請閱讀權限說明、帳號風險提示（不要使用剛註冊的 Microsoft 帳號登入，建議註冊 2~3 個月後再用）與免責聲明；點擊「不同意並退出」、按返回鍵或關閉視窗都會直接退出應用，點擊「同意並前往授權」後跳轉授予所有檔案存取等所需權限。
 3. 首頁登入微軟帳號，點擊帳號進入掛機設定，填寫伺服器位址、連接埠與協定版本並儲存。
 4. 點擊「啟動掛機」或首頁「全部上線」開始掛機；「全部下線」會強制停止全部帳號。
 5. 日誌儲存在 `/storage/emulated/0/BotsFile/BotsLog/`，聊天紀錄儲存在 `/storage/emulated/0/BotsFile/ChatMessages/<帳號名>/`。
@@ -220,12 +222,13 @@ It uses a single-process architecture with a **Kotlin + Jetpack Compose UI shell
 
 - Author: **zhongqi**
 - Repository: <https://github.com/zhongqi6568-byte/MCBE-AFK>
-- Current version: **0.9.58**
+- Current version: **0.9.61**
 - Supported protocols: **1.26.00 ~ 1.26.70** (1.26.0 / 1.26.10 / 1.26.20 / 1.26.30 / 1.26.40 / 1.26.44 / 1.26.45 / 1.26.50 / 1.26.60 / 1.26.70)
 
 ### Features
 
 - **Microsoft account sign-in**: Complete Microsoft OAuth authorization inside the app; supports saving and switching multiple accounts.
+- **First-launch notice**: A native COUI `OverlayDialog` explains the required All Files Access permission, warns not to sign in with a newly registered Microsoft account (easily flagged and locked; wait 2-3 months after registration), and shows a disclaimer. Tapping Disagree, pressing Back, or closing the dialog all count as disagree and exit the app; Agree proceeds to the permission page. It is not shown again after agreeing.
 - **Multi-account AFK**: Independent server address, port, protocol version, reconnect range, and join delay per account.
 - **Home shortcuts**: Two buttons between the account/login card and the AFK list — **Start all** and **Stop all (force stop)**. Transparent material in dark mode, visible button colors in light mode, with background blur and press scale enabled.
 - **Info page**:
@@ -247,7 +250,7 @@ It uses a single-process architecture with a **Kotlin + Jetpack Compose UI shell
 ### Usage
 
 1. Download and install the latest `MCBE-AFK-X.X.XX.apk`.
-2. Grant notification, storage, and other required permissions on first launch.
+2. On first launch a native COUI dialog explains permissions, the account risk warning (do not sign in with a newly registered Microsoft account; wait 2-3 months after registration) and the disclaimer. Tapping "Disagree and exit", pressing Back, or closing the dialog quits the app; tap "Agree and grant permissions" to open the all-files-access and other required permissions.
 3. Sign in with Microsoft on the Home page, tap the account to open AFK settings, set server address, port, and protocol version, then save.
 4. Tap **Start AFK** or **Start all**; **Stop all** force-stops every account.
 5. Logs are stored in `/storage/emulated/0/BotsFile/BotsLog/`; chat logs are stored in `/storage/emulated/0/BotsFile/ChatMessages/<account name>/`.

@@ -1,7 +1,7 @@
 # BE 挂机 Bot 开发与修复全记录
 
 > 安卓端 Minecraft 基岩版（BE）协议层挂机 Bot：Kotlin Compose 壳 + Rust cdylib 纯协议内核。
-> **当前版本：0.9.58 / versionCode 70。** 本文历史记录保留，但涉及路径/版本/功能的部分已按 2026-12-26 当前源码更新；构建、改代码与验证以 `HANDOFF.md` 为准。
+> **当前版本：0.9.61 / versionCode 73。** 本文历史记录保留，但涉及路径/版本/功能的部分已按 2026-12-26 当前源码更新；构建、改代码与验证以 `HANDOFF.md` 为准。
 > 本文汇总**项目目标、选型决策、实现方式、已实现行为、演进改动过程、每条 bug 的现象/根因/定位手段/修复方式、编码约定、构建纪律与待办**，供接手 AI 或新对话框快速对齐。
 > 状态口径：每条结论标注 **【已真机验证】/【编译通过，待真机验证】/【未完成】**，不把编译通过当成真机修好。
 > 记录基准：2026-12-25 源码。
@@ -481,6 +481,38 @@ git -C refs/bedrock-rs apply "$(pwd)/be-afk/patches/bedrock-rs-afk.patch"
 - **文档同步**：`HANDOFF.md`（版本 0.9.49→0.9.58、源码包说明、0.9.50~0.9.58 变更汇总）、`接手参考.md`（版本、第 13 节）、`README.md`（版本号 0.9.58）、`refs内核改动说明.md`（源码包名与复核结论）、本文件（6.26 / 9.2.29）。
 - **状态**：【已打包并校验】。
 
+---
+
+### 6.27 首次启动全屏使用须知 + 同意后再申请权限（0.9.59）
+- **背景**：用户新注册的 Microsoft 账号刚注册就用于挂机，被微软风控锁定；同时希望首次启动时明确告知权限需求、新号风险与免责声明，并把「启动即申请存储权限」改为「点同意后再去授权」。
+- **实现**（`android-compose/app/src/main/java/com/example/couitpl/MainActivity.kt`、`Lang.kt`）：
+  - 新增 `StatementPage`：使用 COUI `FullPageStatement` 全屏组件（`title/content/primaryButtonText/onPrimaryButtonClick/secondaryButtonText/onSecondaryButtonClick`，外层 `Box` 铺 `Paper` 背景并处理状态栏/导航栏 insets），展示三部分内容：① 需要「所有文件访问」权限（日志目录 `/sdcard/BotsFile/BotsLog`）；② 请勿使用刚注册的 Microsoft 账号登录或挂机（容易被风控锁定，建议注册 2~3 个月后再用）；③ 无视提示造成的一切后果与作者无关。
+  - 按钮：主按钮「同意并前往授权」，次按钮「不同意并退出」。不同意时 `finishAndRemoveTask()` + `exitProcess(0)` 退出；同意时写入 `UiPrefs.acceptStatement`（`SharedPreferences("ui")` 的 `statement_accepted=true`）再调用 `openStoragePermissionPageIfNeeded()`（Android 11+ `ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION` 跳转所有文件访问页；Android 10 申请 `READ/WRITE_EXTERNAL_STORAGE`）。
+  - 原 `onCreate` 中「启动即申请存储权限」逻辑抽成 `openStoragePermissionPageIfNeeded()`，仅在已同意须知（`statement_accepted=true`）时按原有条件自动触发；未同意的新用户不会提前跳权限页。已同意过的老用户升级后不会再次看到须知。
+  - `Lang.kt` 新增 `statementTitle / statementAgree / statementDisagree / statementContent`，四套语言（zh-CN / zh-TW / zh-HK / en-US）齐全。
+  - 版本 `0.9.58 / versionCode 70` → `0.9.59 / versionCode 71`；Rust 内核未改，`libbe_afk.so` SHA-256 不变（`5dad6bec0bf3ea50189bd8c71837d3eef0d244667590bc1241ba239e82387e06`）。
+- **验证**：Gradle `assembleRelease` 成功（`BUILD SUCCESSFUL`）；产物 `be_afk_0.9.59_fixed.apk`（74,596,168 字节，SHA-256 `004e4fa15d30618530f8e3fdad450971ffd4e7f5b04f3604e9c98aad8e6b179f`）；未接真机/模拟器，UI 实际显示效果待用户安装回归。
+- **文档同步**：`HANDOFF.md`、`接手参考.md`、`README.md`（三语）、`refs内核改动说明.md`、本文件（6.27 / 9.2.30）全部更新到 0.9.59；重新打两个源码包 `be-afk-source-full-0.9.59.tar.gz` 与 `be-afk-source-norefs-0.9.59.tar.gz`（norefs 继续去除 keystore 与签名配置）。
+- **状态**：【已构建/待真机验证】。
+
+---
+
+### 6.28 使用须知改为原生对话框，关闭窗口视为不同意（0.9.60）
+- 用户反馈全屏 `FullPageStatement` 不合适（截图里正文被截断、免责声明看不到），要求改用原生对话框、关闭窗口自动视为不同意。
+- 实现（`MainActivity.kt`）：删除 `StatementPage` 与 COUI `FullPageStatement` / `AnnotatedString` 依赖；新增 `showStatementDialog()`，使用 `android.app.AlertDialog.Builder(this)` 展示标题 `Strings.statementTitle` 与正文 `Strings.statementContent`，正按钮「同意并前往授权」→ `UiPrefs.acceptStatement` + `openStoragePermissionPageIfNeeded()`，负按钮「不同意并退出」→ `exitApp()`；`setOnCancelListener { exitApp() }` + `setCanceledOnTouchOutside(true)` 使返回键与点击外部关闭也视为不同意并退出；`exitApp()` 统一 `finishAndRemoveTask()` + `exitProcess(0)`。首次启动时 `App()` 正常渲染在对话框后方，未同意前被模态对话框阻断操作；已同意用户不再弹出。
+- 版本 `0.9.59 / 71` → `0.9.60 / 72`；Rust 内核未改。Gradle `assembleRelease` 通过；产物 `be_afk_0.9.60_fixed.apk`（74,596,168 字节，SHA-256 `095627846522682b7aa3bc8666ab9c975be5594252b13b9b012c245c7dbd0d87`）。
+- 源码包同步为 `be-afk-source-full-0.9.60.tar.gz` 与 `be-afk-source-norefs-0.9.60.tar.gz`；文档全部同步到 0.9.60。
+- **状态**：【已构建/待真机验证】。
+
+---
+
+### 6.29 使用须知改为 COUI 原生 OverlayDialog（0.9.61）
+- 用户澄清「换成 COUI 原生」：不是 Android 系统 `AlertDialog`，而是 COUI 组件库的 `OverlayDialog`。
+- 实现（`MainActivity.kt`）：移除 `showStatementDialog()` 与系统 `AlertDialog`；`App()` 新增参数 `statementAccepted/onAcceptStatement/onExitStatement`，在 Scaffold 内容层与其它 COUI 弹窗并列渲染 `OverlayDialog(outsideMargin = dialogOutsideMargin(barMode), show = !statementAccepted, title = Strings.statementTitle, summary = Strings.statementContent, onDismissRequest = onExitStatement)`，内部 `DialogButtonBar`：负按钮「不同意并退出」→ `onExitStatement`；正按钮「同意并前往授权」（recommended = true）→ 写入 `UiPrefs.acceptStatement`、更新状态并调用 `openStoragePermissionPageIfNeeded()`。返回键/点弹窗外部触发 `onDismissRequest` → `exitApp()`，视为不同意并退出。`setContent` 用 `remember { mutableStateOf(UiPrefs.statementAccepted.value) }` 驱动，已同意用户不渲染弹窗。
+- 版本 `0.9.60 / 72` → `0.9.61 / 73`；Rust 内核未改。Gradle `assembleRelease` 通过；产物 `be_afk_0.9.61_fixed.apk`（74,596,168 字节，SHA-256 `c08ae29b5683011e57a2b8bc5a4bcfaed9962ac501a0af778cfb5f0cb422344e`）。
+- 源码包同步为 `be-afk-source-full-0.9.61.tar.gz` 与 `be-afk-source-norefs-0.9.61.tar.gz`；文档全部同步到 0.9.61。
+- **状态**：【已构建/待真机验证】。
+
 ## 七、编码与对接约定（接手必须遵守）
 
 1. **JNI 符号对齐**：Kotlin 包路径/类名/方法名与 Rust `Java_...` 导出逐段匹配；R8 前保留 NativeBridge 及数据模型类名/方法。
@@ -523,7 +555,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 
 ### 8.3 Android 包
 - 签名：`android-compose/beafk.keystore`，别名 `androiddebug`，密码 `android`（**公开仓库前请移除或换新密钥**）。
-- 版本：versionCode 70 / versionName 0.9.58；`minSdk = 29`（Android 10+）（以 `app/build.gradle.kts` 为准）。
+- 版本：versionCode 73 / versionName 0.9.61；`minSdk = 29`（Android 10+）（以 `app/build.gradle.kts` 为准）。
 - 打包纪律：显式取 `app/build/outputs/apk/release/app-release.apk`；交付前 `aapt dump badging` 核对版本、`unzip -l` 核对内嵌 so；禁止 `find outputs/apk | head -1`。
 - 本机相关、需按环境修改：`local.properties`（sdk.dir）、`rust/.cargo/config.toml`（NDK 路径）。当前 `settings.gradle.kts` 无外部 composite build。
 
@@ -739,6 +771,19 @@ adb pull /sdcard/BotsFile/BotsLog/be_afk.log .   # 需先开启详细日志
 - 产出 `be-afk-source-full-0.9.58.tar.gz`（be-afk + refs，保留签名）与 `be-afk-source-norefs-0.9.58.tar.gz`（仅 be-afk，删除 `beafk.keystore` 与 gradle `signingConfigs`/`signingConfig`，未签名 release）；
 - refs 改动复核：补丁 39 文件与当前 refs 反向校验一致，A 类 36 处 / B 类 27 文件（SkipNbt）/ v662 serialized_skin；无 refs 时的准备步骤见 `refs内核改动说明.md` 零章与 HANDOFF 3.1.1；
 - 全部 md（HANDOFF、接手参考、README、refs内核改动说明、全记录）同步更新至 0.9.58；见 6.26。
+
+### 9.2.30 首次启动 FullPageStatement 使用须知（0.9.59 / versionCode 71）
+- 用户账号因刚注册就用于挂机被微软风控锁定；按需求新增首次启动 COUI `FullPageStatement` 全屏须知（权限说明 / 不要使用刚注册账号 / 免责声明），不同意退出、同意后才跳转权限页；原「启动即申请权限」改为仅在已同意用户启动时检查。详见 6.27。
+- 版本 `0.9.58 / 70` → `0.9.59 / 71`；APK `be_afk_0.9.59_fixed.apk`（74,596,168 字节，SHA-256 `004e4fa15d30618530f8e3fdad450971ffd4e7f5b04f3604e9c98aad8e6b179f`）。
+- 源码包同步为 `be-afk-source-full-0.9.59.tar.gz` 与 `be-afk-source-norefs-0.9.59.tar.gz`；全部 md 更新至 0.9.59。
+
+### 9.2.31 使用须知改原生 AlertDialog（0.9.60 / versionCode 72）
+- 按用户反馈去掉全屏 `FullPageStatement`，改为系统原生 `AlertDialog`；「不同意并退出」、返回键、点外部关闭均视为不同意并退出应用；同意后才跳权限页。详见 6.28。
+- 版本 `0.9.59 / 71` → `0.9.60 / 72`；APK `be_afk_0.9.60_fixed.apk`（74,596,168 字节，SHA-256 `095627846522682b7aa3bc8666ab9c975be5594252b13b9b012c245c7dbd0d87`）；源码包 full/norefs 同步为 0.9.60，全部 md 更新。
+
+### 9.2.32 使用须知改为 COUI 原生 OverlayDialog（0.9.61 / versionCode 73）
+- 按用户澄清改为 COUI 原生 `OverlayDialog` + `DialogButtonBar`（放在 `App()` Scaffold 内容层）；关闭/返回/点外部（`onDismissRequest`）视为不同意并退出应用；同意后才跳权限页。详见 6.29。
+- 版本 `0.9.60 / 72` → `0.9.61 / 73`；APK `be_afk_0.9.61_fixed.apk`（74,596,168 字节，SHA-256 `c08ae29b5683011e57a2b8bc5a4bcfaed9962ac501a0af778cfb5f0cb422344e`）；源码包 full/norefs 同步为 0.9.61，全部 md 更新。
 
 ### 9.3 功能待补
 - [x] 背包 Phase 2：物品移动/拆分（ItemStackRequest，0.9.38 已完成）；

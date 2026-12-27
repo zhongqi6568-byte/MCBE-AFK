@@ -12,8 +12,8 @@ android {
         applicationId = "com.be.afk"
         minSdk = 29
         targetSdk = 37
-        versionCode = 70
-        versionName = "0.9.58"
+        versionCode = 73
+        versionName = "0.9.61"
     }
 
     buildFeatures {

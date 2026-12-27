@@ -80,6 +80,41 @@ object Strings {
     val status get() = pick("状态", "狀態", "狀態", "Status")
     val back get() = pick("返回", "返回", "返回", "Back")
 
+    /* ---------------- 首次启动须知 ---------------- */
+    val statementTitle get() = pick("使用须知", "使用須知", "使用須知", "Notice Before Use")
+    val statementAgree get() = pick("同意并前往授权", "同意並前往授權", "同意並前往授權", "Agree and grant permissions")
+    val statementDisagree get() = pick("不同意并退出", "不同意並退出", "不同意並退出", "Disagree and exit")
+    val statementContent get() = pick(
+        "欢迎使用 BE挂机Bot。使用前请仔细阅读以下内容，继续使用即表示你已知悉并同意：\n\n" +
+            "一、权限说明\n" +
+            "本应用需要获取「所有文件访问」权限，用于读写日志目录 /sdcard/BotsFile/BotsLog；拒绝或未开启该权限将无法正常记录日志，部分功能也会受影响。\n\n" +
+            "二、账号风险提示\n" +
+            "请勿使用刚注册的 Microsoft 账号登录或挂机。新注册的账号立即用于挂机，很容易被微软风控检测并锁定，建议注册 2～3 个月后再使用。\n\n" +
+            "三、免责声明\n" +
+            "请务必遵守以上提示。若无视提示（包括但不限于使用新注册账号导致被锁定、账号异常等）造成的一切后果，均与作者无关。",
+        "歡迎使用 BE掛機Bot。使用前請仔細閱讀以下內容，繼續使用即表示你已知悉並同意：\n\n" +
+            "一、權限說明\n" +
+            "本應用需要取得「所有檔案存取」權限，用於讀寫日誌目錄 /sdcard/BotsFile/BotsLog；拒絕或未開啟該權限將無法正常記錄日誌，部分功能也會受到影響。\n\n" +
+            "二、帳號風險提示\n" +
+            "請勿使用剛註冊的 Microsoft 帳號登入或掛機。新註冊的帳號立即用於掛機，很容易被微軟風控偵測並鎖定，建議註冊 2～3 個月後再使用。\n\n" +
+            "三、免責聲明\n" +
+            "請務必遵守以上提示。若無視提示（包括但不限於使用新註冊帳號導致被鎖定、帳號異常等）造成的一切後果，均與作者無關。",
+        "歡迎使用 BE掛機Bot。使用前請仔細閱讀以下內容，繼續使用即表示你已知悉並同意：\n\n" +
+            "一、權限說明\n" +
+            "本應用需要取得「所有檔案存取」權限，用於讀寫日誌目錄 /sdcard/BotsFile/BotsLog；拒絕或未開啟該權限將無法正常記錄日誌，部分功能也會受到影響。\n\n" +
+            "二、帳號風險提示\n" +
+            "請勿使用剛註冊的 Microsoft 帳號登入或掛機。新註冊的帳號立即用於掛機，很容易被微軟風控偵測並鎖定，建議註冊 2～3 個月後再使用。\n\n" +
+            "三、免責聲明\n" +
+            "請務必遵守以上提示。若無視提示（包括但不限於使用新註冊帳號導致被鎖定、帳號異常等）造成的一切後果，均與作者無關。",
+        "Welcome to BE AFK Bot. Please read the following carefully before use; continuing means you understand and agree:\n\n" +
+            "1. Permissions\n" +
+            "This app needs All Files Access to read and write the log directory /sdcard/BotsFile/BotsLog. Without it, logging and some features will not work properly.\n\n" +
+            "2. Account risk\n" +
+            "Do not sign in or run AFK with a newly registered Microsoft account. Newly created accounts used for AFK right away are easily flagged and locked by Microsoft risk control. Wait 2-3 months after registration before using it.\n\n" +
+            "3. Disclaimer\n" +
+            "Please follow the notice above. The author is not responsible for any consequences of ignoring it, including but not limited to account locks or abnormalities caused by using a newly registered account.",
+    )
+
     /* ---------------- 信息页 ---------------- */
     val version get() = pick("版本", "版本", "版本", "Version")
     val logDirectory get() = pick("日志目录", "日誌目錄", "日誌目錄", "Log directory")

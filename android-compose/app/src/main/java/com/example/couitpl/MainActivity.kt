@@ -170,6 +170,7 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.theme.ColorSchemeMode
 import io.github.suqi8.coui.kmp.theme.ThemeController
 import kotlinx.coroutines.launch
+import kotlin.system.exitProcess
 import java.util.Locale
 
 /* =========================================================================
@@ -193,8 +194,11 @@ object UiPrefs {
     private const val NAME = "ui"
     private const val KEY = "theme_mode"
     private const val BAR_KEY = "bar_mode"
+    private const val STATEMENT_KEY = "statement_accepted"
     val mode = mutableStateOf(ColorSchemeMode.System)
     val bar = mutableStateOf(1)
+    /** 首次启动的使用须知是否已同意；同意过就不再弹出 */
+    val statementAccepted = mutableStateOf(false)
 
     private fun sp(ctx: android.content.Context) =
         ctx.getSharedPreferences(NAME, android.content.Context.MODE_PRIVATE)
@@ -209,6 +213,15 @@ object UiPrefs {
 
     fun loadBar(ctx: android.content.Context) {
         bar.value = sp(ctx).getInt(BAR_KEY, 1)
+    }
+
+    fun loadStatement(ctx: android.content.Context) {
+        statementAccepted.value = sp(ctx).getBoolean(STATEMENT_KEY, false)
+    }
+
+    fun acceptStatement(ctx: android.content.Context) {
+        sp(ctx).edit().putBoolean(STATEMENT_KEY, true).apply()
+        statementAccepted.value = true
     }
 
     fun index(): Int = when (mode.value) {
@@ -414,32 +427,13 @@ class MainActivity : ComponentActivity() {
         )
         UiPrefs.load(this)
         UiPrefs.loadBar(this)
+        UiPrefs.loadStatement(this)
         BgPrefs.load(this)
         LangPrefs.load(this)
-        // 日志目录 /sdcard/BotsFile/BotsLog 需要公共存储写权限：
-        // Android 11+ 跳「所有文件访问」设置页；Android 10 申请旧版读写权限（配合 requestLegacyExternalStorage）
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-            if (!android.os.Environment.isExternalStorageManager()) {
-                runCatching {
-                    startActivity(
-                        android.content.Intent(
-                            android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                            android.net.Uri.parse("package:$packageName"),
-                        )
-                    )
-                }
-            }
-        } else {
-            val perms = arrayOf(
-                android.Manifest.permission.READ_EXTERNAL_STORAGE,
-                android.Manifest.permission.WRITE_EXTERNAL_STORAGE,
-            )
-            if (perms.any {
-                    checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED
-                }
-            ) {
-                requestPermissions(perms, STORAGE_PERMISSION_REQUEST)
-            }
+        // 第一次启动弹出 COUI 原生 OverlayDialog 使用须知，同意后再去申请存储权限；
+        // 已经同意过的老用户保持原有逻辑：启动时检查权限，未授权则跳设置页。
+        if (UiPrefs.statementAccepted.value) {
+            openStoragePermissionPageIfNeeded()
         }
         setContent {
             // 自定义背景下「根据背景取色」：图偏白 → 浅色主题（黑字），
@@ -463,7 +457,54 @@ class MainActivity : ComponentActivity() {
             }
             val controller = remember(mode) { ThemeController(mode) }
             COUITheme(controller = controller) {
-                App()
+                var statementAccepted by remember {
+                    mutableStateOf(UiPrefs.statementAccepted.value)
+                }
+                App(
+                    statementAccepted = statementAccepted,
+                    onAcceptStatement = {
+                        UiPrefs.acceptStatement(this@MainActivity)
+                        statementAccepted = true
+                        openStoragePermissionPageIfNeeded()
+                    },
+                    onExitStatement = { exitApp() },
+                )
+            }
+        }
+    }
+
+    /** 退出应用（不同意或关闭须知对话框时使用） */
+    private fun exitApp() {
+        finishAndRemoveTask()
+        exitProcess(0)
+    }
+
+    /**
+     * 日志目录 /sdcard/BotsFile/BotsLog 需要公共存储写权限：
+     * Android 11+ 跳「所有文件访问」设置页；Android 10 申请旧版读写权限（配合 requestLegacyExternalStorage）。
+     */
+    private fun openStoragePermissionPageIfNeeded() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            if (!android.os.Environment.isExternalStorageManager()) {
+                runCatching {
+                    startActivity(
+                        android.content.Intent(
+                            android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                            android.net.Uri.parse("package:$packageName"),
+                        )
+                    )
+                }
+            }
+        } else {
+            val perms = arrayOf(
+                android.Manifest.permission.READ_EXTERNAL_STORAGE,
+                android.Manifest.permission.WRITE_EXTERNAL_STORAGE,
+            )
+            if (perms.any {
+                    checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                }
+            ) {
+                requestPermissions(perms, STORAGE_PERMISSION_REQUEST)
             }
         }
     }
@@ -793,7 +834,11 @@ private fun GlassTabs(
 /* ---------------- 应用外壳 ---------------- */
 
 @Composable
-private fun App() {
+private fun App(
+    statementAccepted: Boolean,
+    onAcceptStatement: () -> Unit,
+    onExitStatement: () -> Unit,
+) {
     val ctx = LocalContext.current
     var selected by rememberSaveable { mutableIntStateOf(0) }
     var detailOn by rememberSaveable { mutableStateOf(false) }
@@ -1202,6 +1247,30 @@ private fun App() {
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
+
+            // 首次启动的使用须知（COUI 原生 OverlayDialog）：关闭/返回/点外部都视为不同意并退出
+            if (!statementAccepted) {
+                OverlayDialog(
+                    outsideMargin = dialogOutsideMargin(barMode),
+                    show = true,
+                    title = Strings.statementTitle,
+                    summary = Strings.statementContent,
+                    onDismissRequest = onExitStatement,
+                ) {
+                    DialogButtonBar(
+                        negative = DialogButtonBarAction(
+                            text = Strings.statementDisagree,
+                            onClick = onExitStatement,
+                        ),
+                        positive = DialogButtonBarAction(
+                            text = Strings.statementAgree,
+                            recommended = true,
+                            onClick = onAcceptStatement,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
 
             // 信息页右上角悬浮按钮的下拉弹窗：主信息页 / 聊天信息 / 坐标信息 / 背包信息

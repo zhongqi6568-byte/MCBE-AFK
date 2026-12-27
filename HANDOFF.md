@@ -1,7 +1,7 @@
 # HANDOFF：be-afk 项目接手与改动指南
 
 > 面向完全的新手：照着本文可以编译、运行、调试，并完成常见的功能修改。
-> 当前版本：**0.9.58 / versionCode 70**（见 `android-compose/app/build.gradle.kts`；`minSdk = 29`，最低支持 Android 10）。
+> 当前版本：**0.9.61 / versionCode 73**（见 `android-compose/app/build.gradle.kts`；`minSdk = 29`，最低支持 Android 10）。
 > 支持协议：**1.26.0 ~ 1.26.70 全部正式版**（协议号 924 / 944 / 975 / 1001 / 2168 / 2169 / 2193 / 2225 / 2259）。
 
 ---
@@ -101,7 +101,7 @@
 └─ refs/bedrock-rs/               # 协议库 bedrock-rs（Rust path 依赖，需与 be-afk 保持兄弟目录关系；完整包附带，精简包不含）
 ```
 
-> 源码有两种分发包：**完整版**（`be-afk/` + `refs/bedrock-rs/`，`be-afk-source-full-<版本>.tar.gz`，本版为 `be-afk-source-full-0.9.58.tar.gz`）与**精简版**（只有 `be-afk/`，`be-afk-source-norefs-<版本>.tar.gz`，本版为 `be-afk-source-norefs-0.9.58.tar.gz`，已移除 `beafk.keystore`、`app/build.gradle.kts` 的签名配置与 refs）。精简版按 3.1.1 准备 refs 后即可正常编译。
+> 源码有两种分发包：**完整版**（`be-afk/` + `refs/bedrock-rs/`，`be-afk-source-full-<版本>.tar.gz`，本版为 `be-afk-source-full-0.9.61.tar.gz`）与**精简版**（只有 `be-afk/`，`be-afk-source-norefs-<版本>.tar.gz`，本版为 `be-afk-source-norefs-0.9.61.tar.gz`，已移除 `beafk.keystore`、`app/build.gradle.kts` 的签名配置与 refs）。精简版按 3.1.1 准备 refs 后即可正常编译。
 
 ---
 
@@ -308,8 +308,8 @@
 
 `refs/bedrock-rs` 是第三方协议库 [bedrock-rs](https://github.com/bedrock-crustaceans/bedrock-rs)（Apache-2.0）的本地副本，本工程对它打了 NBT 崩溃规避补丁（详见 `refs内核改动说明.md`）。两种分发包处理方式：
 
-- **完整版（`be-afk-source-full-0.9.58.tar.gz`）**：已自带 `refs/bedrock-rs`，解压后保持 `be-afk/` 与 `refs/` 同级即可，直接跳到 3.2 构建。
-- **精简版（`be-afk-source-norefs-0.9.58.tar.gz`，不含 refs，且已去除 keystore 与 release 签名配置）**：先任选一种方式把 refs 放到 `<项目根>/refs/bedrock-rs/`（与 `be-afk/` 同级）：
+- **完整版（`be-afk-source-full-0.9.61.tar.gz`）**：已自带 `refs/bedrock-rs`，解压后保持 `be-afk/` 与 `refs/` 同级即可，直接跳到 3.2 构建。
+- **精简版（`be-afk-source-norefs-0.9.61.tar.gz`，不含 refs，且已去除 keystore 与 release 签名配置）**：先任选一种方式把 refs 放到 `<项目根>/refs/bedrock-rs/`（与 `be-afk/` 同级）：
 
 ```bash
 cd <项目根>
@@ -356,7 +356,7 @@ adb install -r android-compose/app/build/outputs/apk/release/app-release.apk
 adb shell am start -n com.be.afk/com.example.couitpl.MainActivity
 ```
 
-首次启动会申请公共存储写权限，**必须授权**；否则日志/聊天会退回私有目录
+首次启动会弹出 COUI 原生 `OverlayDialog` 使用须知（权限说明 / 不要使用刚注册的 Microsoft 账号登录 / 免责声明）：点「不同意并退出」、按返回键或点窗口外部关闭都视为不同意并直接退出应用；点「同意并前往授权」后才会跳转公共存储权限页（Android 11+ 为「所有文件访问」设置页，Android 10 为读写权限弹窗），**必须授权**；同意记录保存在 `SharedPreferences("ui").getBoolean("statement_accepted")`，老用户升级后不会再次弹出。否则日志/聊天会退回私有目录
 `/data/user/0/com.be.afk/files/BotsFile/...`（界面「信息 → 日志目录」会显示实际位置）。
 - Android 11+：跳到系统「所有文件访问」（`MANAGE_EXTERNAL_STORAGE`）授权页。
 - Android 10：系统没有「所有文件访问」，改为弹出旧版 `READ/WRITE_EXTERNAL_STORAGE` 运行时权限（Manifest 已加 `maxSdkVersion="29"` 与 `requestLegacyExternalStorage="true"`），授权后同样可写 `/sdcard/BotsFile/`。
@@ -605,7 +605,7 @@ adb shell am start -n com.be.afk/com.example.couitpl.MainActivity
 
 ### 6.2 设备功能检查（安装后）
 
-- [ ] 首次启动弹出公共存储授权（Android 11+ 为「所有文件访问」设置页，Android 10 为读写权限弹窗）；授权后「信息 → 主信息页 → 日志目录」显示 `/sdcard/BotsFile/BotsLog`。
+- [x] 首次启动先弹出 `FullPageStatement` 使用须知，同意后跳转公共存储授权（Android 11+ 为「所有文件访问」设置页，Android 10 为读写权限弹窗）；授权后「信息 → 主信息页 → 日志目录」显示 `/sdcard/BotsFile/BotsLog`。
 - [ ] 底栏 5 页顺序为：信息 / 首页 / 设置 / 日志 / 关于（没有「模块」字样）。
 - [ ] 右上角没有旧刷新按钮；仅信息页右上角有悬浮圆形下拉按钮，点开有 主信息页 / 聊天信息 / 坐标信息 / 背包信息。
 - [ ] 登录两个账号，各配不同服务器/配置，确认首页卡片状态、在线时长（`HH:mm:ss`，每秒走）各自独立、不串台。
@@ -679,11 +679,12 @@ adb logcat -d -s be_afk be_afk_auth AndroidRuntime | tail -n 100
 
 ---
 
-## 0.9.50 ~ 0.9.58 / versionCode 62 ~ 70（1.26.50~1.26.70 真机登录与 NetherNet 修复；详细过程见 `BE挂机Bot_开发与修复全记录.md` 6.19~6.26 / 9.2.22~9.2.29）
+## 0.9.50 ~ 0.9.61 / versionCode 62 ~ 73（1.26.50~1.26.70 真机登录与 NetherNet 修复、首次启动须知；详细过程见 `BE挂机Bot_开发与修复全记录.md` 6.19~6.29 / 9.2.22~9.2.32）
 
 - **0.9.50~0.9.54 登录链**：`ClientData` 对齐 Android 官方字段（`device_os = 1` 等）；客户端升级到 1.26.52+ 的仅 Token 登录信封；NetherNet 信令 `a=identity` 携带真实 MultiplayerToken（与登录同一把 P-384 私钥签名、`idp.domain` 为 token issuer）；`ServerAddress` 改为 NetherNet URL 格式；`nethernet` 以 vendor 方式接入并修复服务端 `ServerToClientHandshake` 保持明文。
 - **0.9.55~0.9.56 协议/传输**：`ServerIdConflict`（同账号已有会话）识别并提示、重连间隔改为 30s；NetherNet 收到握手包不再启用 Bedrock 层加密。
 - **0.9.57 探测与协议反推**：`probe_nether` 对 `/v1/join` 任意 2xx（含真 BDS 的 200 空 body）都判定为 NetherNet；`NetworkSettings` 前收到 `LoginFailedServerOld/ClientOld` 时按方向自动轮试其它协议并记住成功协议（`proto_override` + `server_proto`）。
 - **0.9.58 可观测性**：日志首行打印 `BE挂机Bot v0.9.58 开始连接 host:port（协议 N）`；探测失败带 `HTTPS/HTTP 超时/无法连接/状态码` 明细；端口有 HTTP 响应但非 2xx 时 RakNet 失败后自动兜底尝试 NetherNet HTTP → HTTPS。
 - **本地验证结论**：BDS 1.26.60.6（`transport=nethernet`）`GET /v1/join` 为 `200` 空 body，App 同款探测/NetherNet 建连/登录链路可用；另将本地 BDS 切到 `transport=raknet` 时 App 同款 RakNet 客户端 11ms 握手成功（仅验证客户端实现，1.26.60 BDS 官方只支持 NetherNet）。
-- **源码分发（0.9.58 起）**：`be-afk-source-full-0.9.58.tar.gz`（`be-afk/` + `refs/bedrock-rs/`，保留原调试 keystore）与 `be-afk-source-norefs-0.9.58.tar.gz`（仅 `be-afk/`，已移除 `android-compose/beafk.keystore`、`app/build.gradle.kts` 的 `signingConfigs` 块与 `signingConfig` 赋值，release 产出未签名 APK；需自行配置签名，refs 需按 3.1.1 获取）。`refs/bedrock-rs` 相对上游的改动见 `refs内核改动说明.md`（补丁 `patches/bedrock-rs-afk.patch`，2026-12-27 复核与当前 refs 完全一致）。
+- **源码分发（0.9.58 起）**：`be-afk-source-full-0.9.61.tar.gz`（`be-afk/` + `refs/bedrock-rs/`，保留原调试 keystore）与 `be-afk-source-norefs-0.9.61.tar.gz`（仅 `be-afk/`，已移除 `android-compose/beafk.keystore`、`app/build.gradle.kts` 的 `signingConfigs` 块与 `signingConfig` 赋值，release 产出未签名 APK；需自行配置签名，refs 需按 3.1.1 获取）。`refs/bedrock-rs` 相对上游的改动见 `refs内核改动说明.md`（补丁 `patches/bedrock-rs-afk.patch`，2026-12-27 复核与当前 refs 完全一致）。
+- **0.9.59~0.9.61 首次启动使用须知**：`MainActivity.kt` 使用 COUI 原生 `OverlayDialog` + `DialogButtonBar`（放在 `App()` 的 Scaffold 内容层，与其它 COUI 弹窗一致）在首次启动时弹出权限说明、禁止使用刚注册 Microsoft 账号登录（建议注册 2~3 个月后再用）与免责声明；`不同意并退出`、返回键、点对话框外部关闭（`onDismissRequest`）均视为不同意，调用 `exitApp()`（`finishAndRemoveTask()` + `exitProcess(0)`）退出；「同意并前往授权」写入 `UiPrefs.acceptStatement`（`SharedPreferences("ui")` 的 `statement_accepted`）后调用 `openStoragePermissionPageIfNeeded()` 跳转/申请存储权限。原本启动即申请权限的逻辑改为仅已同意用户启动时按未授权情况触发；已同意用户不再弹窗。文案位于 `Lang.kt` 的 `statementTitle/statementContent/statementAgree/statementDisagree`（四语言）。历程：0.9.59 COUI `FullPageStatement` 全屏页 → 0.9.60 系统 `AlertDialog` → 0.9.61 改回 COUI 原生 `OverlayDialog`。版本 `0.9.58 / 70` → `0.9.61 / 73`。
