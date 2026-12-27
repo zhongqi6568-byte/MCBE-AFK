@@ -1,0 +1,79 @@
+第三方开源许可
+================
+
+本应用（“be-afk”）包含或链接以下第三方开源软件。下列许可证适用于相应组件。完整11. NetherNet / WebRTC 传输
+   组件：nethernet、nethernet-tokio、rtc 及相关 rtc-* crate
+   许可证：Apache License 2.0（nethernet、nethernet-tokio）；MIT / Apache-2.0（rtc）
+   版权：bedrock-crustaceans / nethernet 贡献者；WebRTC.rs 贡献者
+   网址：https://github.com/bedrock-crustaceans/nethernet , https://github.com/webrtc-rs/webrtc
+
+12. Mozilla CA 证书包
+   组件：rust/src/cacert.pem（内嵌用于 Android HTTPS 证书校验）
+   许可证：Mozilla Public License 2.0（MPL-2.0）
+   版权：Mozilla 基金会及 CA 证书所有者
+   网址：https://curl.se/docs/caextract.html
+
+许可证文本可在所附网址查看。
+
+1. AndroidX / Jetpack Compose
+   组件：androidx.compose.*、androidx.activity:activity-compose、androidx.core:core
+   许可证：Apache License 2.0
+   版权：The Android Open Source Project
+   网址：https://developer.android.com/jetpack/androidx
+
+2. Kotlin 标准库与 kotlinx.coroutines
+   组件：org.jetbrains.kotlin:kotlin-stdlib、org.jetbrains.kotlinx:kotlinx-coroutines-*
+   许可证：Apache License 2.0
+   版权：JetBrains s.r.o. 及 Kotlin 编程语言贡献者
+   网址：https://kotlinlang.org/
+
+3. Compose COUI UI
+   组件：io.github.suqi8.coui.kmp:coui-ui-android、coui-preference-android、coui-blur-android
+   许可证：Apache License 2.0
+   版权：2025 compose-coui-ui 贡献者
+   网址：https://github.com/suqi8/coui
+
+4. Backdrop 与 Shapes
+   组件：io.github.kyant0:backdrop、io.github.kyant0:shapes
+   许可证：Apache License 2.0
+   版权：Kyant0
+   网址：https://github.com/Kyant0/AndroidLiquidGlass
+
+5. MinecraftAuth
+   组件：com.github.RaphiMC:MinecraftAuth
+   许可证：GNU Lesser General Public License v3.0（LGPL-3.0）
+   版权：RaphiMC
+   网址：https://github.com/RaphiMC/MinecraftAuth
+
+6. lenni0451 commons
+   组件：net.lenni0451.commons:httpclient、net.lenni0451.commons:gson
+   许可证：MIT License
+   版权：2023 Lenni0451
+   网址：https://github.com/lenni0451/commons
+
+7. Gson
+   组件：com.google.code.gson:gson
+   许可证：Apache License 2.0
+   版权：Google Inc.
+   网址：https://github.com/google/gson
+
+8. bedrock-rs
+   组件：bedrock-rs（bedrock、raknet-tokio 及相关 crate）
+   许可证：Apache License 2.0
+   版权：bedrock-rs 贡献者
+   网址：https://github.com/bedrock-crustaceans/bedrock-rs
+
+9. Rust 依赖
+   组件：tokio、serde、serde_json、jni、uuid、reqwest、rustls、p256、p384、sha2、base64 及其传递依赖 crate
+   许可证：Apache License 2.0 和/或 MIT License
+   网址：https://crates.io/
+
+10. LeviLauncher（参考）
+    用途：仅参考 Microsoft OAuth 授权码流程与账号存储布局
+    许可证：Apache License 2.0
+    版权：LeviLauncher 贡献者
+
+许可证文本
+- Apache License 2.0：http://www.apache.org/licenses/LICENSE-2.0
+- GNU Lesser General Public License v3.0：https://www.gnu.org/licenses/lgpl-3.0.html
+- MIT License：https://opensource.org/licenses/MIT
