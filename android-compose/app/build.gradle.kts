@@ -6,13 +6,14 @@ plugins {
 android {
     namespace = "com.example.couitpl"
     compileSdk = 37
+    }
 
     defaultConfig {
         applicationId = "com.be.afk"
         minSdk = 29
         targetSdk = 37
-        versionCode = 85
-        versionName = "0.9.73"
+        versionCode = 87
+        versionName = "0.9.75"
     }
 
     buildFeatures {

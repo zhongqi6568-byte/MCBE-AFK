@@ -230,5 +230,9 @@
   "Online: refresh credentials error: {0}": "Online: hiba a hitelesítő adatok frissítésekor: {0}",
   "{0} (protocol {1})": "{0} (protokoll {1})",
   "/sdcard/BotsFile/ChatMessages/<account name>": "/sdcard/BotsFile/ChatMessages/<fióknév>",
-  "Unknown player ({0})": "Ismeretlen játékos ({0})"
+  "Unknown player ({0})": "Ismeretlen játékos ({0})",
+  "Cannot be attacked": "Nem támadható",
+  "On: keep unfixed (default); Off: auto fix": "Be: ne javítsa (alapértelmezett); Ki: automatikus javítás",
+  "Held item slot": "Kézben tartott tárgy helye",
+  "Hotbar slot (1-9)": "Gyorssáv helye (1-9)"
 }

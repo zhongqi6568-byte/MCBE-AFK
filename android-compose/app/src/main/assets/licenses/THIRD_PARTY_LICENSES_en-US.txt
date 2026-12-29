@@ -92,6 +92,12 @@ This application ("be-afk") includes or links against the following third-party 
    Copyright: PrismarineJS contributors
    URL: https://github.com/PrismarineJS/minecraft-data
 
+16. acacia-auth Skin Geometry Files (Steve Skin)
+   Component: rust/assets/skin_geometry.json and rust/assets/skin_resource_patch.json (classic humanoid geometry/resource patch base64-encoded into the login ClientData), plus the user-provided 64x64 Steve skin texture rust/assets/steve_skin.rgba.
+   License: MIT License (geometry JSON); skin texture provided by the user (Minecraft default skin look, copyright Mojang AB)
+   Copyright: acacia-rs contributors (geometry JSON); Mojang AB (skin look)
+   URL: https://github.com/acacia-rs/acacia
+
 License texts are available at the URLs above.
 
 Apache License 2.0: http://www.apache.org/licenses/LICENSE-2.0

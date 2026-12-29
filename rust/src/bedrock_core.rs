@@ -19,10 +19,10 @@ use bedrock::auth::{ClientData, Header, encode_es384, encode_public_key};
 use bedrock::network::login::{ClientIdentity, NetworkSettings};
 use bedrock::network::tokio::{Client, Connection};
 use bedrock::network::tokio::transport::{NetherNetConnection, TransportLayerConnection};
-use bedrock::protocol::v662::enums::PlayStatus;
+use bedrock::protocol::v662::enums::{PlayStatus, PlayerRespawnState};
 use bedrock::protocol::v662::packets::{
     ClientToServerHandshakePacket, LoginPacket, RequestChunkRadiusPacket,
-    RequestNetworkSettingsPacket, SetLocalPlayerAsInitializedPacket,
+    RequestNetworkSettingsPacket, RespawnPacket, SetLocalPlayerAsInitializedPacket,
 };
 use bedrock::protocol::v662::types::ActorRuntimeID;
 use bedrock::protocol::v898::packets::{InteractPacket, InteractPacketAction};
@@ -31,13 +31,76 @@ use nethernet_tokio::{ConnectionConfig, HttpSignaling, NetherClient, ServerIdent
 use p384::SecretKey;
 use std::net::ToSocketAddrs;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::sync::mpsc::UnboundedReceiver;
 
 type BoxErr = Box<dyn std::error::Error + Send + Sync>;
 
 const PROTOCOL: i32 = P::PROTOCOL_VERSION.cast_signed();
+
+/// 史蒂夫皮肤上传字段（64×64 RGBA 原始像素 + 完整 humanoid 几何 JSON + resource patch）。
+/// 所有协议版本的 Login ClientData 共用这一套；用 OnceLock 缓存 Base64，避免重复编码。
+fn steve_skin_fields() -> &'static (String, String, String) {
+    static FIELDS: OnceLock<(String, String, String)> = OnceLock::new();
+    FIELDS.get_or_init(|| {
+        let pixels = include_bytes!("../assets/steve_skin.rgba");
+        let geometry = include_str!("../assets/skin_geometry.json");
+        let patch = include_str!("../assets/skin_resource_patch.json");
+        (
+            B64.encode(pixels),
+            B64.encode(geometry),
+            B64.encode(patch),
+        )
+    })
+}
+
+/// 写入史蒂夫皮肤数据；各协议版本使用同一套标准 classic 皮肤格式。
+fn apply_steve_skin(cd: &mut ClientData) {
+    let (skin_data, geometry, patch) = steve_skin_fields();
+    cd.skin_data = skin_data.clone();
+    cd.skin_image_width = 64;
+    cd.skin_image_height = 64;
+    cd.skin_geometry = geometry.clone();
+    cd.skin_geometry_version = B64.encode("0.0.0");
+    cd.skin_resource_patch = patch.clone();
+    cd.skin_id = uuid::Uuid::new_v4().to_string();
+    cd.skin_colour = String::new();
+    cd.arm_size = "wide".to_string();
+    cd.persona_skin = false;
+    cd.trusted_skin = false;
+    cd.premium_skin = false;
+    cd.override_skin = false;
+    cd.cape_data = String::new();
+    cd.cape_id = String::new();
+    cd.cape_image_width = 0;
+    cd.cape_image_height = 0;
+    cd.cape_on_classic_skin = false;
+    cd.skin_animation_data = String::new();
+    cd.animated_image_data.clear();
+    cd.persona_pieces.clear();
+    cd.piece_tint_colours.clear();
+}
+
+/// 在线/离线统一按 Android 客户端参数填充 ClientData（库默认的 UWP/Windows 值会被 BDS 1.26.50+ 拒绝）。
+fn apply_android_client_data(cd: &mut ClientData) {
+    cd.device_os = 1;
+    cd.device_model = "SAMSUNG SM-S918B".to_string();
+    cd.current_input_mode = 2;
+    cd.default_input_mode = 2;
+    cd.ui_profile = 1;
+    cd.platform_type = 1;
+    cd.graphics_mode = 1;
+    cd.max_view_distance = 22;
+    cd.memory_tier = 4;
+    cd.language_code = "en_GB".to_string();
+    cd.compatible_with_client_side_chunk_gen = true;
+    cd.platform_offline_id = String::new();
+    cd.platform_online_id = String::new();
+    cd.play_fab_id = String::new();
+    cd.party_id = String::new();
+    cd.party_leader = false;
+}
 
 /// Game version + protocol number this mod speaks.
 pub fn version() -> (String, i32) {
@@ -296,6 +359,105 @@ fn make_open_inventory(runtime_id: u64) -> P {
     }))
 }
 
+/// 构造 ServerBoundLoadingScreenPacket（1=开始加载 / 2=结束加载）。
+fn make_loading_screen(start: bool) -> P {
+    use bedrock::protocol::v712::packets::{
+        ServerBoundLoadingScreenPacket, ServerBoundLoadingScreenPacketType,
+    };
+    P::ServerBoundLoadingScreenPacket(Box::new(ServerBoundLoadingScreenPacket {
+        packet_type: if start {
+            ServerBoundLoadingScreenPacketType::StartLoadingScreen
+        } else {
+            ServerBoundLoadingScreenPacketType::EndLoadingScreen
+        },
+        loading_screen_id: None,
+    }))
+}
+
+/// 客户端点击死亡界面「重生」：Respawn(ClientReadyToSpawn)。
+fn make_respawn_ready(runtime_id: u64) -> P {
+    P::RespawnPacket(Box::new(RespawnPacket::<P> {
+        position: (0.0, 0.0, 0.0),
+        state: PlayerRespawnState::ClientReadyToSpawn,
+        player_runtime_id: ActorRuntimeID(runtime_id),
+    }))
+}
+
+/// 重生完成后发送 PlayerAction(Respawn)。各版本包 id/布局一致，直接手写负载；
+/// v2259 的 PlayerActionPacket 是独立类型，避免按版本分别构造。
+fn make_player_action_respawn(runtime_id: u64) -> P {
+    let mut out = Vec::with_capacity(12);
+    super::put_var_u64(&mut out, runtime_id);
+    super::put_var_i32(&mut out, 7); // PlayerActionType::Respawn
+    super::put_var_i32(&mut out, 0); // block_position.x
+    super::put_var_u32(&mut out, 0); // block_position.y
+    super::put_var_i32(&mut out, 0); // block_position.z
+    super::put_var_i32(&mut out, 0); // result_pos.x
+    super::put_var_u32(&mut out, 0); // result_pos.y
+    super::put_var_i32(&mut out, 0); // result_pos.z
+    super::put_var_i32(&mut out, -1); // face
+    P::Unknown(Box::new(bedrock::protocol::codec::UnknownPacket {
+        id: 36,
+        buf: out.into_boxed_slice(),
+    }))
+}
+
+fn same_equip_content(a: &state::InvItem, b: &state::InvItem) -> bool {
+    a.id == b.id
+        && a.count == b.count
+        && a.aux == b.aux
+        && a.damage == b.damage
+        && a.data_hash == b.data_hash
+}
+
+/// 把本地选中的快捷栏物品同步给服务端（MobEquipment）。
+/// 原版规则：选中格或物品类型变化时先发一次 Interact(MouseOverEntity, 0)，再发 MobEquipment；
+/// 仅数量/NBT 变化时只发 MobEquipment。
+async fn sync_held_item(
+    conn: &mut Connection<P>,
+    name: &str,
+    runtime_id: u64,
+    last: &mut Option<(i8, state::InvItem)>,
+    force: bool,
+) -> Result<(), BoxErr> {
+    if runtime_id == 0 {
+        return Ok(());
+    }
+    let Some((slot, item)) = state::equip_snapshot(name) else {
+        return Ok(());
+    };
+    let (content_changed, mouse_needed) = match last.as_ref() {
+        None => (true, true),
+        Some((prev_slot, prev_item)) => (
+            *prev_slot != slot || !same_equip_content(prev_item, &item),
+            *prev_slot != slot || prev_item.id != item.id,
+        ),
+    };
+    if !content_changed && !force {
+        return Ok(());
+    }
+    if mouse_needed {
+        send(conn, name, make_mouse_over_nothing()).await?;
+    }
+    send(conn, name, make_mob_equipment(runtime_id, slot, &item)).await?;
+    let item_changed = last
+        .as_ref()
+        .map(|(_, prev)| !same_equip_content(prev, &item))
+        .unwrap_or(true);
+    *last = Some((slot, item));
+    if item_changed {
+        if item.id == 0 || item.count == 0 {
+            state::log(name, format!("手持物品已更新: 槽{slot} 空"));
+        } else {
+            state::log(
+                name,
+                format!("手持物品已更新: 槽{slot} {}x{}#{}", item.id, item.count, item.net_id),
+            );
+        }
+    }
+    Ok(())
+}
+
 /// 串行发送背包交互请求：上一个 ItemStackRequest 没收到响应前先排队，
 /// 避免服务端校验 stack net id 时因为请求乱序而拒绝。
 async fn drain_inv_queue(
@@ -508,24 +670,10 @@ async fn run(
         // 官方 1.26.50+ 客户端（Android title）的 ClientData：DeviceOS=1 等字段按 acacia 的
         // Android 默认值对齐。库默认 DeviceOS=7（UWP）会被 BDS 1.26.50+ 白名单直接拒绝
         // （Connection Request invalid）。
-        client_data.device_os = 1;
-        client_data.device_model = "SAMSUNG SM-S918B".to_string();
-        client_data.current_input_mode = 2;
-        client_data.default_input_mode = 2;
-        client_data.ui_profile = 1;
-        client_data.platform_type = 1;
-        client_data.graphics_mode = 1;
-        client_data.max_view_distance = 22;
-        client_data.memory_tier = 4;
-        client_data.language_code = "en_GB".to_string();
+        apply_android_client_data(&mut client_data);
+        apply_steve_skin(&mut client_data);
         client_data.self_signed_id = String::new();
         client_data.profile_hash = String::new();
-        client_data.platform_offline_id = String::new();
-        client_data.platform_online_id = String::new();
-        client_data.play_fab_id = String::new();
-        client_data.party_id = String::new();
-        client_data.party_leader = false;
-        client_data.compatible_with_client_side_chunk_gen = true;
 
         // 官方 1.26.50+（vanilla 1.26.52 抓包，见 acacia docs/auth.md）在线登录只发
         // Token 信封：{"AuthenticationType":0,"Token":"<multiplayer token>"}，
@@ -571,7 +719,8 @@ async fn run(
         android_log::info("identity: offline");
         let key = ClientIdentity::generate_key();
         let mut client_data = ClientData::offline(P::GAME_VERSION, &server_address, name);
-        client_data.device_os = 1;
+        apply_android_client_data(&mut client_data);
+        apply_steve_skin(&mut client_data);
         ClientIdentity::offline(key, name, &client_data).map_err(|e| e.to_string())?
     };
 
@@ -652,6 +801,16 @@ async fn run(
     let mut client_tick: u64 = 0;
     let tick_interval = Duration::from_millis(50);
     let mut inv_queue: std::collections::VecDeque<Cmd> = std::collections::VecDeque::new();
+    // 手持物品同步：记录上一次发给服务端的选中格与物品。
+    let mut last_sent_equip: Option<(i8, state::InvItem)> = None;
+    let mut equip_force = false;
+    // 「无法被攻击」修复状态：加载界面结束计时、是否已加载、传送确认、重生流程。
+    let mut loading_end_at: Option<Instant> = None;
+    let mut loading_with_fix = false;
+    let mut loaded = true;
+    let mut teleport_pending = false;
+    let mut respawn_ready_seen = false;
+    let mut respawn_requested = false;
     // 玩家背包界面是否已由服务端 ContainerOpen 确认打开，以及 OpenInventory 请求的发送时间。
     let mut inv_screen_open = false;
     let mut inv_screen_asked: Option<Instant> = None;
@@ -680,11 +839,43 @@ async fn run(
 
         match next {
             Next::Tick => {
+                // 修复模式：延迟结束加载界面并告知服务端已初始化。
+                if let Some(t) = loading_end_at {
+                    if Instant::now() >= t {
+                        loading_end_at = None;
+                        loading_with_fix = false;
+                        loaded = true;
+                        if runtime_id != 0 {
+                            send(&mut conn, name, make_loading_screen(false)).await?;
+                            send(
+                                &mut conn,
+                                name,
+                                P::SetLocalPlayerAsInitializedPacket(Box::new(
+                                    SetLocalPlayerAsInitializedPacket {
+                                        player_id: ActorRuntimeID(runtime_id),
+                                    },
+                                )),
+                            )
+                            .await?;
+                            state::log(name, "Spawned in the world");
+                        }
+                    }
+                }
                 // Idle keep-alive: real clients send PlayerAuthInput every tick;
                 // servers drop sessions that go silent after spawn.
                 if runtime_id != 0 {
                     client_tick += 1;
-                    let pk = make_auth_input(client_tick, player_pos, player_rot);
+                    let fix = state::fix_attackable(name);
+                    let teleported = teleport_pending;
+                    let pk = make_auth_input(
+                        client_tick,
+                        player_pos,
+                        player_rot,
+                        teleported,
+                        loaded,
+                        fix,
+                    );
+                    teleport_pending = false;
                     if client_tick % 20 == 0 {
                         if let Some(desc) = pkt_desc(&pk) {
                             state::packet_log(name, format!("发送(心跳) {desc}"));
@@ -737,6 +928,7 @@ async fn run(
                     }
                     if let Some(ev) = inventory_event(&pk) {
                         // MobEquipment 也会给其他实体下发，只认 bot 自己的运行时 id
+                        let is_equip = matches!(&ev, state::InvEvent::Equip { .. });
                         let is_other_equip = match &ev {
                             state::InvEvent::Equip {
                                 target_runtime_id, ..
@@ -745,6 +937,10 @@ async fn run(
                         };
                         if !is_other_equip {
                             state::apply_inv_event(name, &ev);
+                            // 服务端下发的 Equip 是权威状态：同步本地基线，避免立刻回声
+                            if is_equip {
+                                last_sent_equip = state::equip_snapshot(name);
+                            }
                         }
                     }
                     match pk {
@@ -758,11 +954,30 @@ async fn run(
                             runtime_id = sg.target_runtime_id.0;
                             player_pos = sg.position;
                             player_rot = sg.rotation;
+                            last_sent_equip = None;
+                            equip_force = false;
+                            teleport_pending = false;
+                            respawn_ready_seen = false;
+                            respawn_requested = false;
                             state::clear_player_exp(name);
                             state::set_position(
                                 name,
                                 (sg.position.0 as f64, sg.position.1 as f64, sg.position.2 as f64),
                             );
+                            let fix = state::fix_attackable(name);
+                            if fix {
+                                // 原版流程：StartGame → LoadingScreen(1) → 区块加载 →
+                                // LoadingScreen(2) → SetLocalPlayerAsInitialized。
+                                send(&mut conn, name, make_loading_screen(true)).await?;
+                                loaded = false;
+                                loading_with_fix = true;
+                                loading_end_at =
+                                    Some(Instant::now() + Duration::from_millis(800));
+                            } else {
+                                loaded = true;
+                                loading_with_fix = false;
+                                loading_end_at = None;
+                            }
                             send(
                                 &mut conn,
                                 name,
@@ -776,24 +991,7 @@ async fn run(
                             // announces it is initialized; do not wait for
                             // PlayStatus::PlayerSpawn (many servers never send it,
                             // which left the bot stuck in "connecting" forever).
-                            send(
-                                &mut conn,
-                                name,
-                                P::SetLocalPlayerAsInitializedPacket(Box::new(
-                                    SetLocalPlayerAsInitializedPacket {
-                                        player_id: ActorRuntimeID(runtime_id),
-                                    },
-                                )),
-                            )
-                            .await?;
-                            state::set_status(name, Status::Online);
-                            state::log(name, "Spawned in the world");
-                        }
-                        P::PlayStatusPacket(p) => match p.status {
-                            PlayStatus::PlayerSpawn => {
-                                // Some servers ask for the init ack only after
-                                // PlayerSpawn; resend it (idempotent) instead of
-                                // waiting for it as the sole trigger.
+                            if !fix {
                                 send(
                                     &mut conn,
                                     name,
@@ -804,13 +1002,100 @@ async fn run(
                                     )),
                                 )
                                 .await?;
+                                state::set_status(name, Status::Online);
+                                state::log(name, "Spawned in the world");
+                            } else {
+                                // 修复模式也立刻标记在线，等加载界面结束再补初始化确认。
+                                state::set_status(name, Status::Online);
+                            }
+                        }
+                        P::PlayStatusPacket(p) => match p.status {
+                            PlayStatus::PlayerSpawn => {
+                                // Some servers ask for the init ack only after
+                                // PlayerSpawn; resend it (idempotent) instead of
+                                // waiting for it as the sole trigger.
+                                // 修复模式下等 LoadingScreen(2) 发出后再一起确认。
+                                if !(loading_with_fix && !loaded) {
+                                    send(
+                                        &mut conn,
+                                        name,
+                                        P::SetLocalPlayerAsInitializedPacket(Box::new(
+                                            SetLocalPlayerAsInitializedPacket {
+                                                player_id: ActorRuntimeID(runtime_id),
+                                            },
+                                        )),
+                                    )
+                                    .await?;
+                                }
                             }
                             PlayStatus::LoginSuccess => {}
                             s => return Err(format!("Rejected after spawn: {s:?}").into()),
                         },
                         P::MovePlayerPacket(mp) => {
-                            player_pos = mp.position;
-                            player_rot = mp.rotation;
+                            // MovePlayer 也会给其他实体下发，只处理 bot 自己的传送/位置更新。
+                            if runtime_id == 0 || mp.player_runtime_id.0 == runtime_id {
+                                player_pos = mp.position;
+                                player_rot = mp.rotation;
+                                state::set_position(
+                                    name,
+                                    (
+                                        mp.position.0 as f64,
+                                        mp.position.1 as f64,
+                                        mp.position.2 as f64,
+                                    ),
+                                );
+                                if state::fix_attackable(name) {
+                                    teleport_pending = true;
+                                }
+                            }
+                        }
+                        P::RespawnPacket(rp) => {
+                            match rp.state {
+                                PlayerRespawnState::ReadyToSpawn => {
+                                    respawn_ready_seen = true;
+                                    if respawn_requested {
+                                        respawn_requested = false;
+                                        player_pos = rp.position;
+                                        state::set_position(
+                                            name,
+                                            (
+                                                rp.position.0 as f64,
+                                                rp.position.1 as f64,
+                                                rp.position.2 as f64,
+                                            ),
+                                        );
+                                        teleport_pending = true;
+                                        if state::fix_attackable(name) && runtime_id != 0 {
+                                            send(
+                                                &mut conn,
+                                                name,
+                                                make_player_action_respawn(runtime_id),
+                                            )
+                                            .await?;
+                                            state::log(name, "已重生并返回世界");
+                                        }
+                                    }
+                                }
+                                PlayerRespawnState::SearchingForSpawn => {
+                                    // 进服时 BDS 也会发 searching；只有见过一次 ready 后才响应死亡界面。
+                                    if respawn_ready_seen
+                                        && state::fix_attackable(name)
+                                        && runtime_id != 0
+                                    {
+                                        respawn_requested = true;
+                                        send(&mut conn, name, make_respawn_ready(runtime_id)).await?;
+                                        state::log(name, "检测到死亡界面，已发送重生请求");
+                                    }
+                                }
+                                _ => {}
+                            }
+                        }
+                        P::PlayerHotbarPacket(ph) => {
+                            if ph.should_select_slot && ph.container_id.0 == 0 {
+                                let slot = (ph.selected_slot as i32).clamp(0, 8);
+                                state::set_selected_hotbar(name, slot);
+                                equip_force = true;
+                            }
                         }
                         P::UpdateAttributesPacket(ua) => {
                             // 只认 bot 自己的属性，避免把其他实体的等级/经验写进来。
@@ -924,6 +1209,16 @@ async fn run(
                 }
                 let screen_ready = inv_screen_open || inv_screen_warned;
                 drain_inv_queue(&mut conn, name, &mut inv_queue, screen_ready).await?;
+                let force = equip_force;
+                equip_force = false;
+                sync_held_item(
+                    &mut conn,
+                    name,
+                    runtime_id,
+                    &mut last_sent_equip,
+                    force,
+                )
+                .await?;
             }
             Next::Cmd(cmd) => {
                 let Some(cmd) = cmd else { break };
@@ -952,6 +1247,19 @@ async fn run(
                             };
                             send(&mut conn, name, make_command_packet(&command, runtime_id as i64)).await?;
                         }
+                    }
+                    Cmd::SelectHotbar { slot } => {
+                        let slot = slot.min(8);
+                        state::set_selected_hotbar(name, slot as i32);
+                        sync_held_item(
+                            &mut conn,
+                            name,
+                            runtime_id,
+                            &mut last_sent_equip,
+                            true,
+                        )
+                        .await?;
+                        state::log(name, format!("切换手持物品槽: {}", slot + 1));
                     }
                     cmd @ (Cmd::InvTake { .. }
                     | Cmd::InvPlace { .. }

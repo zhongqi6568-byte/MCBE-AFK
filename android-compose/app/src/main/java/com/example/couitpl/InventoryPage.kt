@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -50,6 +51,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -61,6 +63,7 @@ import com.be.afk.InvSlot
 import com.be.afk.InvSnapshot
 import com.be.afk.NativeBridge
 import io.github.suqi8.coui.kmp.basic.Text
+import io.github.suqi8.coui.kmp.basic.TextField
 import io.github.suqi8.coui.kmp.preference.OverlayDropdownPreference
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import kotlinx.coroutines.Dispatchers
@@ -479,6 +482,44 @@ internal fun InventoryInfoPage(active: Boolean = true) {
             InfoRow(
                 title = Strings.experienceTotalValue,
                 value = expSnap?.expTotal?.toString() ?: "—",
+            )
+        }
+    }
+
+    // 手持物品选择格：1~9 对应快捷栏第 1~9 格（仅接受单个 1~9 数字）。
+    var hotbarInput by rememberSaveable(current) { mutableStateOf("") }
+    LaunchedEffect(current, snap?.online, snap?.selectedHotbar) {
+        hotbarInput = if (snap?.online == true) {
+            (snap.selectedHotbar.coerceIn(0, 8) + 1).toString()
+        } else {
+            ""
+        }
+    }
+    Group(Strings.hotbarSelectTitle) {
+        item {
+            TextField(
+                value = hotbarInput,
+                onValueChange = { raw ->
+                    val prev = hotbarInput
+                    val next = raw.filter { it in '1'..'9' }.takeLast(1)
+                    if (next != prev) {
+                        hotbarInput = next
+                        val n = next.toIntOrNull()
+                        if (n != null && snap?.online == true && current != null) {
+                            sendInvCmd(current) {
+                                put("type", "SelectHotbar")
+                                put("slot", n - 1)
+                            }
+                        }
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                label = Strings.hotbarSelectField,
+                singleLine = true,
+                enabled = snap?.online == true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
         }
     }

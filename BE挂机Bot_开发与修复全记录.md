@@ -1,7 +1,7 @@
 # BE 挂机 Bot 开发与修复全记录
 
 > 安卓端 Minecraft 基岩版（BE）协议层挂机 Bot：Kotlin Compose 壳 + Rust cdylib 纯协议内核。
-> **当前版本：0.9.73 / versionCode 85。** 本文历史记录保留，但涉及路径/版本/功能的部分已按 2026-12-26 当前源码更新；构建、改代码与验证以 `HANDOFF.md` 为准。
+> **当前版本：0.9.75 / versionCode 87。** 本文历史记录保留，但涉及路径/版本/功能的部分已按 2026-12-26 当前源码更新；构建、改代码与验证以 `HANDOFF.md` 为准。
 > 本文汇总**项目目标、选型决策、实现方式、已实现行为、演进改动过程、每条 bug 的现象/根因/定位手段/修复方式、编码约定、构建纪律与待办**，供接手 AI 或新对话框快速对齐。
 > 状态口径：每条结论标注 **【已真机验证】/【编译通过，待真机验证】/【未完成】**，不把编译通过当成真机修好。
 > 记录基准：2026-12-25 源码。
@@ -623,6 +623,52 @@ git -C refs/bedrock-rs apply "$(pwd)/be-afk/patches/bedrock-rs-afk.patch"
 
 ---
 
+### 6.44 Rust 内核改动明细（0.9.73 ~ 0.9.75）
+
+> 本节汇总自研 Rust cdylib 内核 `be-afk/rust`（`libbe_afk.so`）在 0.9.73~0.9.75 的详细改动；`refs/bedrock-rs` 与 `patches/bedrock-rs-afk.patch` 在此期间未改动。完整结构化版本同时维护在 `HANDOFF.md` 附录 A。
+
+#### 6.44.1 0.9.73 `/` 指令：`CommandRequestPacket`
+- `rust/src/bedrock.rs`：`version_mod!`（v2168+）与 `version_mod_old!`（v924/944/975/1001）各新增 `make_command_packet(command, player_unique_id)`，使用 `v898::packets::CommandRequestPacket::<P>`：
+  - `command` 保留前导 `/`；`command_origin = CommandOriginData { command_type: Player, command_uuid: Uuid::new_v4(), request_id: "", player_id: runtime_id as i64 }`；`internal=false`、`version=""`。
+- `rust/src/bedrock_core.rs`：`Cmd::Chat` 去换行/trim 后以 `/` 开头发 `make_command_packet`，否则发 `TextPacket`（`make_chat_packet`）；`Cmd::Command` 自动补 `/` 后发指令包。
+
+#### 6.44.2 0.9.74 史蒂夫皮肤与 Android ClientData
+- 新增 `rust/assets/steve_skin.rgba`（64×64 RGBA，16,384 字节）、`skin_geometry.json`（acacia-auth MIT 经典 humanoid 几何）、`skin_resource_patch.json`；`steve_skin_fields()` 用 `OnceLock` 缓存三者 Base64。
+- `bedrock_core.rs` `apply_steve_skin(cd)` 写入：`skin_data`（RGBA Base64）、64×64、`skin_geometry`（完整 JSON Base64）、`skin_geometry_version=Base64("0.0.0")`、`skin_resource_patch`、`skin_id = Uuid::new_v4().to_string()`（不再用 `_Steve`）、`skin_colour=""`、`arm_size="wide"`、`persona/trusted/premium/override=false`，清空披风/动画/Persona 字段。
+- `apply_android_client_data(cd)` 在线/离线都调用：`device_os=1`、`device_model="SAMSUNG SM-S918B"`、`current/default_input_mode=2`、`ui_profile=1`、`platform_type=1`、`graphics_mode=1`、`max_view_distance=22`、`memory_tier=4`、`language_code="en_GB"`、`compatible_with_client_side_chunk_gen=true`，并清空平台/PlayFab/Party 字段。
+- 在线分支：`ClientData::offline(P::GAME_VERSION,...)` → `apply_android_client_data` → `apply_steve_skin` → 清 `self_signed_id/profile_hash` → P-384 ES384 签 `client_data_jwt`，外层 Token-only 信封；离线分支同样应用 Android + 史蒂夫皮肤后走 `ClientIdentity::offline`。9 个协议版本使用同一套经典皮肤格式，仅 `P::GAME_VERSION` 随版本变化。
+
+#### 6.44.3 0.9.74 手持物品同步
+- `bedrock.rs` 四个 backpack 宏（`inv_impl_v662/v975/v2_old/v2_new`）各实现 `make_mob_equipment(runtime_id, slot, item)`：`MobEquipmentPacket { target_runtime_id: ActorRuntimeID(runtime_id), item: 对应版本 NetworkItemStackDescriptor/V2（空物品发 id=0）, slot, selected_slot: slot, container_id: ContainerID::INVENTORY }`；`make_mouse_over_nothing()` 发 `InteractPacket { action: InteractPacketAction::InteractUpdate(数值 4=MouseOverEntity), target_runtime_id: ActorRuntimeID(0), mouse_position: None }`。
+- `state.rs`：`selected_hotbar: i32` + `equip_snapshot(name)` + `set_selected_hotbar`（clamp 0..8）；`InvEvent::Equip` 同步服务端选中格。
+- `bedrock_core.rs`：`same_equip_content` 比较 id/count/aux/damage/data_hash；`sync_held_item(conn,name,runtime_id,&mut last_sent_equip,force)` 在槽位或物品变化/强制时发送：槽位或 item.id 变化先发 `Interact(InteractUpdate/4)` 再发 `MobEquipmentPacket`，更新基线并记录「手持物品已更新」；服务端自身 MobEquipment 应用后重置基线避免回声；`PlayerHotbarPacket(should_select_slot && container_id==0)` 更新选中格并置 `equip_force=true`；每个 Batch 末尾调用同步，`StartGame` 清空基线。
+
+#### 6.44.4 0.9.75 手持物品选择格
+- `state.rs` `Cmd::SelectHotbar { slot: u32 }`；`bedrock_core.rs` 处理时 `slot.min(8)` → `state::set_selected_hotbar` → 立即 `sync_held_item(force=true)` → 日志「切换手持物品槽: N」。
+- `InventoryPage.kt` 经验卡下方新增 COUI `TextField` 卡片（数字键盘、单行、`raw.filter { it in '1'..'9' }.takeLast(1)` 仅单个 1~9、与旧值变化时才发 `{"type":"SelectHotbar","slot":n-1}`；在线回填 `selectedHotbar+1`，离线禁用）；`Lang.kt` + 25 个 `assets/lang/ui/*.json` 补齐标题/标签。
+
+#### 6.44.5 0.9.74 无法被攻击开关与修复流程
+- `BotConfig.fix_attackable`（serde 默认 false）；Kotlin `BotOptions.unattackable`（SharedPreferences `bot_options/unattackable`，默认 true=不修复）→ `pushBot` 写 `fix_attackable=!unattackable` → `NativeBridge.setFixAttackable` → `state::set_fix_attackable_all`；`state::fix_attackable(name)` 在 StartGame/Tick AuthInput/MovePlayer/Respawn 实时读取。
+- 修复开启（开关关闭）时：
+  - `StartGame`：`make_loading_screen(true)`（v712 `ServerBoundLoadingScreenPacket { StartLoadingScreen, None }`），置 800ms 定时与 `loaded=false`，请求 `RequestChunkRadius(4)`，暂缓 `SetLocalPlayerAsInitialized`，`PlayStatus::PlayerSpawn` 加载中不重发；Tick 到点发 `make_loading_screen(false)` + `SetLocalPlayerAsInitialized`，置 `loaded=true`；
+  - `PlayerAuthInput`：旧版 v766 位掩码 `bit48|bit50|(teleported? bit37:0)`、`velocity` 站立 `(0,-0.0784,0)`/传送确认 tick 或未修复 `(0,0,0)`；新版 v2168+ `Vec<PlayerAuthInputData>` 含 `BlockBreakingDelayEnabled`、`VerticalCollision`、按需 `HandleTeleport`，`pos_delta` 同上；`play_mode = Screen`（仅 fix&&loaded，否则 Normal）、`interaction_model = Touch`（否则 Crosshair）、`camera_orientation` 按 `(-sin(yaw)cos(pitch), -sin(pitch), cos(yaw)cos(pitch))` 计算；
+  - `MovePlayerPacket`：仅自身 runtime_id 更新坐标/朝向并 `state::set_position`，修复模式置 `teleport_pending`，下一 Tick AuthInput 带 `HandleTeleport`+零速度后清除；
+  - 重生：`make_respawn_ready`（`RespawnPacket`，`ClientReadyToSpawn`，位置 0,0,0）；`make_player_action_respawn` 手写 `UnknownPacket{id:36}`（var_u64 runtime_id + var_i32 7 + 3 个 varint 0 + 3 个 varint 0 + var_i32 -1），规避 v2259 独立 `PlayerActionPacket` 类型；`ReadyToSpawn` 置 `respawn_ready_seen` 并在 `respawn_requested` 时更新坐标、置 `teleport_pending`、修复模式发 `PlayerAction(Respawn)`；`SearchingForSpawn` 仅在见过 Ready 且修复开启时发 `Respawn(ClientReadyToSpawn)`。
+- 修复关闭（默认开关开启）时保持旧行为：无 LoadingScreen、立即初始化、AuthInput 空标志/零速度/Normal/Crosshair/零视线向量、MovePlayer 仅本地更新。
+
+### 6.43 背包页新增手持物品选择格（0.9.75 / versionCode 87）
+
+- **需求**：背包页面经验卡片下面增加「手持物品选择格」卡片，使用 COUI `TextField`，输入限制 1~9（1=物品栏/快捷栏第一格）。
+- **实现**：`InventoryPage.kt` 新增 COUI `TextField` 卡片（`Group(Strings.hotbarSelectTitle)`，数字键盘、单行、仅保留单个 1~9 字符；在线预填 `selectedHotbar + 1`，离线禁用）；输入有效数字发送 `SelectHotbar { slot: n-1 }`；`state.rs` 新增 `Cmd::SelectHotbar { slot: u32 }`；`bedrock_core.rs` 限制 0~8 后更新选中格并立即 `sync_held_item(force=true)` 发 `MobEquipmentPacket`；Lang 与 25 语言 UI 文案补齐；重编 `libbe_afk.so`。
+- **版本/产物**：`0.9.74 / 86` → `0.9.75 / 87`；Rust release 与 Gradle `assembleRelease` 通过；APK `be_afk_0.9.75_fixed.apk`（77,046,457 字节，SHA-256 `2ae51e0bc0116ff750381112720ddbd505719a5b47d657f6f91425c62d514a11`）；`refs/bedrock-rs` 未改；全部 md 同步 0.9.75。
+
+### 6.42 史蒂夫皮肤、手持物品同步与「无法被攻击」开关（0.9.74 / versionCode 86）
+
+- **皮肤**：新增用户提供史蒂夫皮肤资源（`rust/assets/steve_skin.rgba` 64×64 RGBA、`skin_geometry.json`、`skin_resource_patch.json`），`bedrock_core.rs` 的 `apply_steve_skin` 在在线/离线登录、9 个协议版本统一写入完整 `ClientData` 皮肤字段；在线/离线统一 Android ClientData 字段。
+- **手持物品**：`bedrock.rs` 各协议宏新增 `make_mob_equipment`/`make_mouse_over_nothing`；`bedrock_core.rs` 在选中格内容/选中格变化及 `PlayerHotbarPacket` 后发送 `Interact(MouseOverEntity,0)`（需要时）与 `MobEquipmentPacket`。
+- **无法被攻击开关**：设置页挂机服务卡片新增 COUI Switch 开关「无法被攻击」，默认开启（不修复），持久化 `bot_options/unattackable`；关闭时启用 LoadingScreen、PlayerAuthInput 标志/速度/Screen/视线、MovePlayer HandledTeleport 与死亡 Respawn 修复。
+- **版本/产物**：`0.9.73 / 85` → `0.9.74 / 86`；Rust release 与 Gradle release 构建通过；APK `be_afk_0.9.74_fixed.apk`（77,012,769 字节，SHA-256 `fdf75c9544ce597c9699705b309fa019e7100ce6313b6e62f5417501baf0e273`）；`refs/bedrock-rs` 未改；25 语言 UI 文案与第三方许可已更新；全部 md 同步 0.9.74。
+
 ### 6.41 聊天框 `/` 指令按 CommandRequestPacket 发送（0.9.73 / versionCode 85）
 - **问题**：聊天框输入 `/指令` 后被当成纯文本聊天显示，服务端不执行。
 - **修复**：`rust/src/bedrock.rs` 的 `version_mod!`/`version_mod_old!` 各新增 `make_command_packet`，用 v898+ 的 `CommandRequestPacket`（`command` 带前导 `/`、`CommandOriginType::Player`、随机 UUID、`player_id=runtime_id`、`internal=false`、`version=""`）构造指令包；`bedrock_core.rs` 中 `Cmd::Chat` 以 `/` 开头时改发指令包，普通消息仍发 `TextPacket`；同时实现 `Cmd::Command`（自动补 `/`）。重新编译 `libbe_afk.so` 并替换 `jniLibs/arm64-v8a/libbe_afk.so`；`refs/bedrock-rs` 未改。
@@ -673,7 +719,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 
 ### 8.3 Android 包
 - 签名：`android-compose/beafk.keystore`，别名 `androiddebug`，密码 `android`（**公开仓库前请移除或换新密钥**）。
-- 版本：versionCode 85 / versionName 0.9.73；`minSdk = 29`（Android 10+）（以 `app/build.gradle.kts` 为准）。
+- 版本：versionCode 87 / versionName 0.9.75；`minSdk = 29`（Android 10+）（以 `app/build.gradle.kts` 为准）。
 - 打包纪律：显式取 `app/build/outputs/apk/release/app-release.apk`；交付前 `aapt dump badging` 核对版本、`unzip -l` 核对内嵌 so；禁止 `find outputs/apk | head -1`。
 - 本机相关、需按环境修改：`local.properties`（sdk.dir）、`rust/.cargo/config.toml`（NDK 路径）。当前 `settings.gradle.kts` 无外部 composite build。
 
@@ -954,6 +1000,16 @@ adb pull /sdcard/BotsFile/BotsLog/be_afk.log .   # 需先开启详细日志
 
 ### 9.2.43 修复 0.9.71 启动崩溃（0.9.72 / versionCode 84）
 - `ExtraUi` 改纯字符串匹配并全局容错、空包缓存；`BotApp` 提前安装异常处理器并兜底语言/翻译初始化；版本 0.9.71/83 → 0.9.72/84；APK `be_afk_0.9.72_fixed.apk`（76,780,041 字节，SHA-256 `58291c84c3ee4c0a08c2be0b8b0fea59fbec2170a404468e79751d115ed7e1af`）；源码包与 md 同步。详见 6.40。
+
+### 9.2.46 背包页手持物品选择格（0.9.75 / versionCode 87）
+- 经验卡片下方新增 COUI TextField「手持物品选择格」，限单个 1~9（1=快捷栏第 1 格），在线回填当前选中格；输入后发 `SelectHotbar`，Rust 更新选中格并立即同步 `MobEquipmentPacket`；25 语言文案补齐。
+- 版本 0.9.74/86 → 0.9.75/87；APK `be_afk_0.9.75_fixed.apk`（77,046,457 字节，SHA-256 `2ae51e0bc0116ff750381112720ddbd505719a5b47d657f6f91425c62d514a11`）；`refs/bedrock-rs` 未改；全部 md 同步。详见 6.43。
+
+### 9.2.45 史蒂夫皮肤、手持物品与无法被攻击开关（0.9.74 / versionCode 86）
+- 皮肤：内置用户提供 64×64 史蒂夫皮肤（RGBA + 完整 geometry/resource patch），在线/离线、9 个协议版本统一写入 login ClientData，对齐 Android ClientData 字段。
+- 手持物品：补发 MobEquipment（选中格/物品变化先发 Interact 4）并处理 PlayerHotbar。
+- 开关：设置页挂机服务卡片新增 COUI Switch「无法被攻击」，默认开启（不修复），SharedPreferences 持久化；关闭时启用 LoadingScreen/PlayerAuthInput/MovePlayer HandledTeleport/Respawn 修复。
+- 版本 0.9.73/85 → 0.9.74/86；APK `be_afk_0.9.74_fixed.apk`（77,012,769 字节，SHA-256 `fdf75c9544ce597c9699705b309fa019e7100ce6313b6e62f5417501baf0e273`）；`refs/bedrock-rs` 未改；许可与 25 语言文案更新；全部 md 同步。详见 6.42。
 
 ### 9.2.44 聊天框 `/` 指令修复（0.9.73 / versionCode 85）
 - `Cmd::Chat` 以 `/` 开头改发 `CommandRequestPacket`（`CommandOriginType::Player`、随机 UUID、`player_id=runtime_id`），并实现 `Cmd::Command`；重新编译 `libbe_afk.so` 替换 `jniLibs`，`refs/bedrock-rs` 未改；版本 0.9.72/84 → 0.9.73/85；APK `be_afk_0.9.73_fixed.apk`（77,124,105 字节，SHA-256 `aa27f186ac41d6e6e20d67cc6de9af4caa008884d94817fad2d532eb07fd36e9`）；源码包与 md 同步。详见 6.41。

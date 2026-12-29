@@ -88,6 +88,39 @@ macro_rules! inv_impl_v662 {
                 _ => None,
             }
         }
+
+        /// 构造客户端→服务端的 MobEquipmentPacket（旧版 v662 物品堆）。
+        fn make_mob_equipment(runtime_id: u64, slot: i8, item: &crate::state::InvItem) -> P {
+            use bedrock::protocol::v662::enums::ContainerID;
+            use bedrock::protocol::v662::packets::MobEquipmentPacket;
+            use bedrock::protocol::v662::types::{ActorRuntimeID, NetworkItemStackDescriptor};
+            let desc = if item.id == 0 || item.count == 0 {
+                NetworkItemStackDescriptor {
+                    id: 0,
+                    stack_size: None,
+                    aux_value: None,
+                    net_id_variant: None,
+                    block_runtime_id: None,
+                    user_data_buffer: None,
+                }
+            } else {
+                NetworkItemStackDescriptor {
+                    id: item.id,
+                    stack_size: Some(item.count),
+                    aux_value: Some(item.aux),
+                    net_id_variant: Some(if item.net_id != 0 { Some(item.net_id) } else { None }),
+                    block_runtime_id: Some(0),
+                    user_data_buffer: Some(Vec::new()),
+                }
+            };
+            P::MobEquipmentPacket(Box::new(MobEquipmentPacket::<P> {
+                target_runtime_id: ActorRuntimeID(runtime_id),
+                item: desc,
+                slot,
+                selected_slot: slot,
+                container_id: ContainerID::INVENTORY,
+            }))
+        }
     };
 }
 
@@ -115,6 +148,34 @@ macro_rules! inv_impl_v975 {
                 }),
                 _ => None,
             }
+        }
+
+        /// 构造客户端→服务端的 MobEquipmentPacket（v975/v1001 的 V2 老物品堆）。
+        fn make_mob_equipment(runtime_id: u64, slot: i8, item: &crate::state::InvItem) -> P {
+            use bedrock::protocol::v662::enums::ContainerID;
+            use bedrock::protocol::v662::types::ActorRuntimeID;
+            use bedrock::protocol::v975::packets::MobEquipmentPacket;
+            use bedrock::protocol::v975::types::{ItemStackNetIdVariant, NetworkItemStackDescriptorV2};
+            let empty = item.id == 0 || item.count == 0;
+            let desc = NetworkItemStackDescriptorV2 {
+                id: if empty { 0 } else { item.id as i16 },
+                stack_size: if empty { 0 } else { item.count },
+                aux_value: if empty { 0 } else { item.aux },
+                net_id: if empty || item.net_id == 0 {
+                    None
+                } else {
+                    Some(ItemStackNetIdVariant::ItemStackNetId(item.net_id))
+                },
+                block_runtime_id: 0,
+                user_data_buffer: Vec::new(),
+            };
+            P::MobEquipmentPacket(Box::new(MobEquipmentPacket::<P> {
+                target_runtime_id: ActorRuntimeID(runtime_id),
+                item: desc,
+                slot,
+                selected_slot: slot,
+                container_id: ContainerID::INVENTORY,
+            }))
         }
     };
 }
@@ -144,6 +205,34 @@ macro_rules! inv_impl_v2_old {
                 _ => None,
             }
         }
+
+        /// 构造客户端→服务端的 MobEquipmentPacket（v975/v1001 的 V2 老物品堆）。
+        fn make_mob_equipment(runtime_id: u64, slot: i8, item: &crate::state::InvItem) -> P {
+            use bedrock::protocol::v662::enums::ContainerID;
+            use bedrock::protocol::v662::types::ActorRuntimeID;
+            use bedrock::protocol::v975::packets::MobEquipmentPacket;
+            use bedrock::protocol::v975::types::{ItemStackNetIdVariant, NetworkItemStackDescriptorV2};
+            let empty = item.id == 0 || item.count == 0;
+            let desc = NetworkItemStackDescriptorV2 {
+                id: if empty { 0 } else { item.id as i16 },
+                stack_size: if empty { 0 } else { item.count },
+                aux_value: if empty { 0 } else { item.aux },
+                net_id: if empty || item.net_id == 0 {
+                    None
+                } else {
+                    Some(ItemStackNetIdVariant::ItemStackNetId(item.net_id))
+                },
+                block_runtime_id: 0,
+                user_data_buffer: Vec::new(),
+            };
+            P::MobEquipmentPacket(Box::new(MobEquipmentPacket::<P> {
+                target_runtime_id: ActorRuntimeID(runtime_id),
+                item: desc,
+                slot,
+                selected_slot: slot,
+                container_id: ContainerID::INVENTORY,
+            }))
+        }
     };
 }
 
@@ -172,6 +261,34 @@ macro_rules! inv_impl_v2_new {
                 _ => None,
             }
         }
+
+        /// 构造客户端→服务端的 MobEquipmentPacket（v2168+ 的 V2 新物品堆）。
+        fn make_mob_equipment(runtime_id: u64, slot: i8, item: &crate::state::InvItem) -> P {
+            use bedrock::protocol::v2168::types::NetworkItemStackDescriptorV2;
+            use bedrock::protocol::v662::enums::ContainerID;
+            use bedrock::protocol::v662::types::ActorRuntimeID;
+            use bedrock::protocol::v975::packets::MobEquipmentPacket;
+            let empty = item.id == 0 || item.count == 0;
+            let desc = NetworkItemStackDescriptorV2 {
+                id: if empty { 0 } else { item.id as i16 },
+                stack_size: if empty { 0 } else { item.count },
+                aux_value: if empty { 0 } else { item.aux },
+                net_id: if empty || item.net_id == 0 {
+                    None
+                } else {
+                    Some(item.net_id)
+                },
+                block_runtime_id: 0,
+                user_data_buffer: Vec::new(),
+            };
+            P::MobEquipmentPacket(Box::new(MobEquipmentPacket::<P> {
+                target_runtime_id: ActorRuntimeID(runtime_id),
+                item: desc,
+                slot,
+                selected_slot: slot,
+                container_id: ContainerID::INVENTORY,
+            }))
+        }
     };
 }
 
@@ -191,6 +308,29 @@ fn put_var_u32(out: &mut Vec<u8>, mut v: u32) {
 
 fn put_var_i32(out: &mut Vec<u8>, v: i32) {
     put_var_u32(out, ((v << 1) ^ (v >> 31)) as u32);
+}
+
+fn put_var_u64(out: &mut Vec<u8>, mut v: u64) {
+    loop {
+        let mut b = (v & 0x7f) as u8;
+        v >>= 7;
+        if v != 0 {
+            b |= 0x80;
+        }
+        out.push(b);
+        if v == 0 {
+            break;
+        }
+    }
+}
+
+/// 由 (pitch, yaw) 计算 PlayerAuthInput 的视线方向向量（原版 handshake 公式）。
+fn camera_orientation(rot: (f32, f32)) -> (f32, f32, f32) {
+    let pc = rot.0.to_radians().cos();
+    let ps = rot.0.to_radians().sin();
+    let yc = rot.1.to_radians().cos();
+    let ys = rot.1.to_radians().sin();
+    (-ys * pc, -ps, yc * pc)
 }
 
 /// 把内部统一容器号（12=玩家背包）换算成线上 ContainerEnumName。
@@ -514,7 +654,7 @@ macro_rules! inv_reply_2193 {
 }
 
 macro_rules! version_mod {
-    ($mod:ident, $proto:ident, |$tick:ident, $pos:ident, $rot:ident| $body:block, $chat_ty:path, $pl_ver:ident, $cname:path, $action_ty:path, $reply:ident) => {
+    ($mod:ident, $proto:ident, |$tick:ident, $pos:ident, $rot:ident, $teleported:ident, $loaded:ident, $fix:ident| $body:block, $chat_ty:path, $pl_ver:ident, $cname:path, $action_ty:path, $reply:ident) => {
         mod $mod {
             type P = bedrock::protocol::$proto;
             /// Idle PlayerAuthInputPacket the bot sends every tick while in the
@@ -523,6 +663,9 @@ macro_rules! version_mod {
                 $tick: u64,
                 $pos: (f32, f32, f32),
                 $rot: (f32, f32),
+                $teleported: bool,
+                $loaded: bool,
+                $fix: bool,
             ) -> P {
                 $body
             }
@@ -642,6 +785,17 @@ macro_rules! version_mod {
                     None
                 }
             }
+            /// 切换手持物品前发送的 Interact(MouseOverEntity, 0)：v898 里枚举值 4 实际就是
+            /// MouseOverEntity（库中命名为 InteractUpdate）；原版在选中格或物品类型变化时会先发它。
+            fn make_mouse_over_nothing() -> P {
+                use bedrock::protocol::v662::types::ActorRuntimeID;
+                use bedrock::protocol::v898::packets::{InteractPacket, InteractPacketAction};
+                P::InteractPacket(Box::new(InteractPacket::<P> {
+                    action: InteractPacketAction::InteractUpdate,
+                    target_runtime_id: ActorRuntimeID(0),
+                    mouse_position: None,
+                }))
+            }
             inv_impl_v2_new!();
             inv_send_impl!(true);
             $reply!($cname);
@@ -661,27 +815,58 @@ macro_rules! version_mod_old {
                 tick: u64,
                 pos: (f32, f32, f32),
                 rot: (f32, f32),
+                teleported: bool,
+                loaded: bool,
+                fix: bool,
             ) -> P {
                 use bedrock::protocol::v662::enums::{InputMode, NewInteractionModel};
                 use bedrock::protocol::v766::packets::{ClientPlayMode, PlayerAuthInputPacket};
+                // 修复「无法被攻击」时按原版补齐碰撞/传送确认标志、站立速度与 Screen 模式；
+                // 关闭修复时保持旧行为（空标志、零速度、Normal、Crosshair）。
+                let flags: u128 = if fix {
+                    (1u128 << 48)
+                        | (1u128 << 50)
+                        | if teleported { 1u128 << 37 } else { 0 }
+                } else {
+                    0
+                };
+                let velocity = if teleported {
+                    (0.0, 0.0, 0.0)
+                } else if fix {
+                    (0.0, -0.0784, 0.0)
+                } else {
+                    (0.0, 0.0, 0.0)
+                };
                 P::PlayerAuthInputPacket(Box::new(PlayerAuthInputPacket::<P> {
                     player_rotation: rot,
                     player_position: pos,
                     move_vector: (0.0, 0.0),
                     player_head_rotation: rot.1,
-                    input_data: 0u128,
+                    input_data: flags,
                     input_mode: InputMode::Touch,
-                    play_mode: ClientPlayMode::Normal,
-                    new_interaction_model: NewInteractionModel::Crosshair,
+                    play_mode: if fix && loaded {
+                        ClientPlayMode::Screen
+                    } else {
+                        ClientPlayMode::Normal
+                    },
+                    new_interaction_model: if fix {
+                        NewInteractionModel::Touch
+                    } else {
+                        NewInteractionModel::Crosshair
+                    },
                     interact_rotation: rot,
                     client_tick: tick,
-                    velocity: (0.0, 0.0, 0.0),
+                    velocity,
                     item_use_transaction: None,
                     item_stack_request: None,
                     player_block_actions: None,
                     client_predicted_vehicle: None,
                     analog_move_vector: (0.0, 0.0),
-                    camera_orientation: (0.0, 0.0, 0.0),
+                    camera_orientation: if fix {
+                        super::camera_orientation(rot)
+                    } else {
+                        (0.0, 0.0, 0.0)
+                    },
                     raw_move_vector: (0.0, 0.0),
                 }))
             }
@@ -814,6 +999,16 @@ macro_rules! version_mod_old {
                     None
                 }
             }
+            /// 同新版：Interact 动作值 4（MouseOverEntity），目标实体 0、无位置。
+            fn make_mouse_over_nothing() -> P {
+                use bedrock::protocol::v662::types::ActorRuntimeID;
+                use bedrock::protocol::v898::packets::{InteractPacket, InteractPacketAction};
+                P::InteractPacket(Box::new(InteractPacket::<P> {
+                    action: InteractPacketAction::InteractUpdate,
+                    target_runtime_id: ActorRuntimeID(0),
+                    mouse_position: None,
+                }))
+            }
             $inv!();
             inv_send_impl!(false);
             inv_reply_old!($cname);
@@ -892,132 +1087,248 @@ version_mod_old!(
     bedrock::protocol::v712::enums::ItemStackRequestActionType
 );
 
-version_mod!(v2168, V2168, |tick, pos, rot| {
-    use bedrock::protocol::v2168::enums::NewInteractionModel;
+version_mod!(v2168, V2168, |tick, pos, rot, teleported, loaded, fix| {
+    use bedrock::protocol::v2168::enums::{NewInteractionModel, PlayerAuthInputData};
     use bedrock::protocol::v2168::packets::{ClientPlayMode, PlayerAuthInputPacket};
+    let mut input_data = Vec::new();
+    if fix {
+        input_data.push(PlayerAuthInputData::BlockBreakingDelayEnabled);
+        input_data.push(PlayerAuthInputData::VerticalCollision);
+        if teleported {
+            input_data.push(PlayerAuthInputData::HandleTeleport);
+        }
+    }
+    let pos_delta = if teleported {
+        (0.0, 0.0, 0.0)
+    } else if fix {
+        (0.0, -0.0784, 0.0)
+    } else {
+        (0.0, 0.0, 0.0)
+    };
     P::PlayerAuthInputPacket(Box::new(PlayerAuthInputPacket::<P> {
         player_rotation: rot,
         player_position: pos,
         move_vector: (0.0, 0.0),
         player_head_rotation: rot.1,
-        input_data: Vec::new(),
+        input_data,
         input_mode: bedrock::protocol::v662::enums::InputMode::Touch,
-        play_mode: ClientPlayMode::Normal,
-        new_interaction_model: NewInteractionModel::Crosshair,
+        play_mode: if fix && loaded {
+            ClientPlayMode::Screen
+        } else {
+            ClientPlayMode::Normal
+        },
+        new_interaction_model: if fix {
+            NewInteractionModel::Touch
+        } else {
+            NewInteractionModel::Crosshair
+        },
         interact_rotation: rot,
         client_tick: tick,
-        pos_delta: (0.0, 0.0, 0.0),
+        pos_delta,
         item_use_transaction: None,
         item_stack_request: None,
         player_block_actions: None,
         vehicle_rotation: None,
         client_predicted_vehicle: None,
         analog_move_vector: (0.0, 0.0),
-        camera_orientation: (0.0, 0.0, 0.0),
+        camera_orientation: if fix { super::camera_orientation(rot) } else { (0.0, 0.0, 0.0) },
         raw_move_vector: (0.0, 0.0),
     }))
 }, bedrock::protocol::v924::enums::TextPacketType, v2168, bedrock::protocol::v944::enums::ContainerEnumName, bedrock::protocol::v2168::enums::ItemStackRequestActionType, inv_reply_2168);
 
-version_mod!(v2169, V2169, |tick, pos, rot| {
-    use bedrock::protocol::v2168::enums::NewInteractionModel;
+version_mod!(v2169, V2169, |tick, pos, rot, teleported, loaded, fix| {
+    use bedrock::protocol::v2168::enums::{NewInteractionModel, PlayerAuthInputData};
     use bedrock::protocol::v2168::packets::{ClientPlayMode, PlayerAuthInputPacket};
+    let mut input_data = Vec::new();
+    if fix {
+        input_data.push(PlayerAuthInputData::BlockBreakingDelayEnabled);
+        input_data.push(PlayerAuthInputData::VerticalCollision);
+        if teleported {
+            input_data.push(PlayerAuthInputData::HandleTeleport);
+        }
+    }
+    let pos_delta = if teleported {
+        (0.0, 0.0, 0.0)
+    } else if fix {
+        (0.0, -0.0784, 0.0)
+    } else {
+        (0.0, 0.0, 0.0)
+    };
     P::PlayerAuthInputPacket(Box::new(PlayerAuthInputPacket::<P> {
         player_rotation: rot,
         player_position: pos,
         move_vector: (0.0, 0.0),
         player_head_rotation: rot.1,
-        input_data: Vec::new(),
+        input_data,
         input_mode: bedrock::protocol::v662::enums::InputMode::Touch,
-        play_mode: ClientPlayMode::Normal,
-        new_interaction_model: NewInteractionModel::Crosshair,
+        play_mode: if fix && loaded {
+            ClientPlayMode::Screen
+        } else {
+            ClientPlayMode::Normal
+        },
+        new_interaction_model: if fix {
+            NewInteractionModel::Touch
+        } else {
+            NewInteractionModel::Crosshair
+        },
         interact_rotation: rot,
         client_tick: tick,
-        pos_delta: (0.0, 0.0, 0.0),
+        pos_delta,
         item_use_transaction: None,
         item_stack_request: None,
         player_block_actions: None,
         vehicle_rotation: None,
         client_predicted_vehicle: None,
         analog_move_vector: (0.0, 0.0),
-        camera_orientation: (0.0, 0.0, 0.0),
+        camera_orientation: if fix { super::camera_orientation(rot) } else { (0.0, 0.0, 0.0) },
         raw_move_vector: (0.0, 0.0),
     }))
 }, bedrock::protocol::v924::enums::TextPacketType, v2168, bedrock::protocol::v944::enums::ContainerEnumName, bedrock::protocol::v2168::enums::ItemStackRequestActionType, inv_reply_2168);
 
-version_mod!(v2193, V2193, |tick, pos, rot| {
-    use bedrock::protocol::v2168::enums::NewInteractionModel;
+version_mod!(v2193, V2193, |tick, pos, rot, teleported, loaded, fix| {
+    use bedrock::protocol::v2168::enums::{NewInteractionModel, PlayerAuthInputData};
     use bedrock::protocol::v2193::packets::{ClientPlayMode, PlayerAuthInputPacket};
+    let mut input_data = Vec::new();
+    if fix {
+        input_data.push(PlayerAuthInputData::BlockBreakingDelayEnabled);
+        input_data.push(PlayerAuthInputData::VerticalCollision);
+        if teleported {
+            input_data.push(PlayerAuthInputData::HandleTeleport);
+        }
+    }
+    let pos_delta = if teleported {
+        (0.0, 0.0, 0.0)
+    } else if fix {
+        (0.0, -0.0784, 0.0)
+    } else {
+        (0.0, 0.0, 0.0)
+    };
     P::PlayerAuthInputPacket(Box::new(PlayerAuthInputPacket::<P> {
         player_rotation: rot,
         player_position: pos,
         move_vector: (0.0, 0.0),
         player_head_rotation: rot.1,
-        input_data: Vec::new(),
+        input_data,
         input_mode: bedrock::protocol::v662::enums::InputMode::Touch,
-        play_mode: ClientPlayMode::Normal,
-        new_interaction_model: NewInteractionModel::Crosshair,
+        play_mode: if fix && loaded {
+            ClientPlayMode::Screen
+        } else {
+            ClientPlayMode::Normal
+        },
+        new_interaction_model: if fix {
+            NewInteractionModel::Touch
+        } else {
+            NewInteractionModel::Crosshair
+        },
         interact_rotation: rot,
         client_tick: tick,
-        pos_delta: (0.0, 0.0, 0.0),
+        pos_delta,
         item_use_transaction: None,
         item_stack_request: None,
         player_block_actions: None,
         vehicle_rotation: None,
         client_predicted_vehicle: None,
         analog_move_vector: (0.0, 0.0),
-        camera_orientation: (0.0, 0.0, 0.0),
+        camera_orientation: if fix { super::camera_orientation(rot) } else { (0.0, 0.0, 0.0) },
         raw_move_vector: (0.0, 0.0),
     }))
 }, bedrock::protocol::v924::enums::TextPacketType, v2168, bedrock::protocol::v944::enums::ContainerEnumName, bedrock::protocol::v2168::enums::ItemStackRequestActionType, inv_reply_2193);
 
-version_mod!(v2225, V2225, |tick, pos, rot| {
-    use bedrock::protocol::v2168::enums::NewInteractionModel;
+version_mod!(v2225, V2225, |tick, pos, rot, teleported, loaded, fix| {
+    use bedrock::protocol::v2168::enums::{NewInteractionModel, PlayerAuthInputData};
     use bedrock::protocol::v2193::packets::{ClientPlayMode, PlayerAuthInputPacket};
+    let mut input_data = Vec::new();
+    if fix {
+        input_data.push(PlayerAuthInputData::BlockBreakingDelayEnabled);
+        input_data.push(PlayerAuthInputData::VerticalCollision);
+        if teleported {
+            input_data.push(PlayerAuthInputData::HandleTeleport);
+        }
+    }
+    let pos_delta = if teleported {
+        (0.0, 0.0, 0.0)
+    } else if fix {
+        (0.0, -0.0784, 0.0)
+    } else {
+        (0.0, 0.0, 0.0)
+    };
     P::PlayerAuthInputPacket(Box::new(PlayerAuthInputPacket::<P> {
         player_rotation: rot,
         player_position: pos,
         move_vector: (0.0, 0.0),
         player_head_rotation: rot.1,
-        input_data: Vec::new(),
+        input_data,
         input_mode: bedrock::protocol::v662::enums::InputMode::Touch,
-        play_mode: ClientPlayMode::Normal,
-        new_interaction_model: NewInteractionModel::Crosshair,
+        play_mode: if fix && loaded {
+            ClientPlayMode::Screen
+        } else {
+            ClientPlayMode::Normal
+        },
+        new_interaction_model: if fix {
+            NewInteractionModel::Touch
+        } else {
+            NewInteractionModel::Crosshair
+        },
         interact_rotation: rot,
         client_tick: tick,
-        pos_delta: (0.0, 0.0, 0.0),
+        pos_delta,
         item_use_transaction: None,
         item_stack_request: None,
         player_block_actions: None,
         vehicle_rotation: None,
         client_predicted_vehicle: None,
         analog_move_vector: (0.0, 0.0),
-        camera_orientation: (0.0, 0.0, 0.0),
+        camera_orientation: if fix { super::camera_orientation(rot) } else { (0.0, 0.0, 0.0) },
         raw_move_vector: (0.0, 0.0),
     }))
 }, bedrock::protocol::v924::enums::TextPacketType, v2225, bedrock::protocol::v2225::enums::ContainerEnumName, bedrock::protocol::v2225::enums::ItemStackRequestActionType, inv_reply_2193);
 
-version_mod!(v2259, V2259, |tick, pos, rot| {
+version_mod!(v2259, V2259, |tick, pos, rot, teleported, loaded, fix| {
     use bedrock::protocol::v2168::enums::NewInteractionModel;
+    use bedrock::protocol::v2259::enums::PlayerAuthInputData;
     use bedrock::protocol::v2193::packets::{ClientPlayMode, PlayerAuthInputPacket};
+    let mut input_data = Vec::new();
+    if fix {
+        input_data.push(PlayerAuthInputData::BlockBreakingDelayEnabled);
+        input_data.push(PlayerAuthInputData::VerticalCollision);
+        if teleported {
+            input_data.push(PlayerAuthInputData::HandleTeleport);
+        }
+    }
+    let pos_delta = if teleported {
+        (0.0, 0.0, 0.0)
+    } else if fix {
+        (0.0, -0.0784, 0.0)
+    } else {
+        (0.0, 0.0, 0.0)
+    };
     P::PlayerAuthInputPacket(Box::new(PlayerAuthInputPacket::<P> {
         player_rotation: rot,
         player_position: pos,
         move_vector: (0.0, 0.0),
         player_head_rotation: rot.1,
-        input_data: Vec::new(),
+        input_data,
         input_mode: bedrock::protocol::v2259::enums::InputMode::Touch,
-        play_mode: ClientPlayMode::Normal,
-        new_interaction_model: NewInteractionModel::Crosshair,
+        play_mode: if fix && loaded {
+            ClientPlayMode::Screen
+        } else {
+            ClientPlayMode::Normal
+        },
+        new_interaction_model: if fix {
+            NewInteractionModel::Touch
+        } else {
+            NewInteractionModel::Crosshair
+        },
         interact_rotation: rot,
         client_tick: tick,
-        pos_delta: (0.0, 0.0, 0.0),
+        pos_delta,
         item_use_transaction: None,
         item_stack_request: None,
         player_block_actions: None,
         vehicle_rotation: None,
         client_predicted_vehicle: None,
         analog_move_vector: (0.0, 0.0),
-        camera_orientation: (0.0, 0.0, 0.0),
+        camera_orientation: if fix { super::camera_orientation(rot) } else { (0.0, 0.0, 0.0) },
         raw_move_vector: (0.0, 0.0),
     }))
 }, bedrock::protocol::v2259::enums::TextPacketType, v2225, bedrock::protocol::v2259::enums::ContainerEnumName, bedrock::protocol::v2259::enums::ItemStackRequestActionType, inv_reply_2193);

@@ -120,6 +120,16 @@ components. Full license texts are available at the URLs provided.
 - Copyright: PrismarineJS contributors
 - URL: https://github.com/PrismarineJS/minecraft-data
 
+## 16. acacia-auth 皮肤几何文件（史蒂夫皮肤）
+
+- Components: `rust/assets/skin_geometry.json` / `rust/assets/skin_resource_patch.json`
+  (classic humanoid geometry & resource patch, Base64-encoded into login `ClientData`),
+  and the user-provided 64×64 Steve skin texture `rust/assets/steve_skin.rgba`.
+- License: MIT License (geometry JSON); skin texture provided by the user
+  (Minecraft default skin look, copyright Mojang AB)
+- Copyright: acacia-rs contributors (geometry JSON); Mojang AB (skin look)
+- URL: https://github.com/acacia-rs/acacia
+
 ## License Texts
 
 - Apache License 2.0: http://www.apache.org/licenses/LICENSE-2.0

@@ -435,6 +435,13 @@ object Strings {
         "前後台都用這個值，任務越重自動拉長",
         "Used in foreground and background; extends automatically for heavy tasks",
     )
+    val unattackableTitle get() = pick("无法被攻击", "無法被攻擊", "無法被攻擊", "Cannot be attacked")
+    val unattackableSummary get() = pick(
+        "开启：不修复此问题（默认）；关闭：自动修复",
+        "開啟：不修復此問題（預設）；關閉：自動修復",
+        "開啟：不修復此問題（預設）；關閉：自動修復",
+        "On: keep unfixed (default); Off: auto fix",
+    )
     val appearance get() = pick("外观", "外觀", "外觀", "Appearance")
     val barStyle get() = pick("底栏样式", "底欄樣式", "底欄樣式", "Bottom bar style")
     val barLiquidGlass get() = pick("液态玻璃底栏", "液態玻璃底欄", "液態玻璃底欄", "Liquid glass bar")
@@ -518,6 +525,8 @@ object Strings {
     val experienceLevel get() = pick("等级", "等級", "等級", "Level")
     val experiencePercent get() = pick("百分比", "百分比", "百分比", "Percentage")
     val experienceTotalValue get() = pick("总数值", "總數值", "總數值", "Total value")
+    val hotbarSelectTitle get() = pick("手持物品选择格", "手持物品選擇格", "手持物品選擇格", "Held item slot")
+    val hotbarSelectField get() = pick("快捷栏格（1~9）", "快捷欄格（1~9）", "快捷欄格（1~9）", "Hotbar slot (1-9)")
     val syncingInventory get() = pick("正在同步背包…", "正在同步背包…", "正在同步背包…", "Syncing inventory…")
     val accountStatus get() = pick("账号状态", "帳號狀態", "帳號狀態", "Account status")
     val inventoryShowAfterOnline get() = pick(

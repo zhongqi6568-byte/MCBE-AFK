@@ -86,6 +86,8 @@ pub enum Cmd {
         to_container: i32,
         to_slot: u32,
     },
+    /// 切换手持物品快捷栏格（0~8，对应界面输入的 1~9）。
+    SelectHotbar { slot: u32 },
 }
 
 /// Online identity handed over from the Kotlin MinecraftAuth session.
@@ -147,6 +149,9 @@ pub struct BotConfig {
     /// the core log so it shows on the detail page.
     #[serde(default)]
     pub diag: Option<String>,
+    /// 是否启用「无法被攻击」修复流程（设置页开关关闭时为 true；默认关闭修复 = false）。
+    #[serde(default)]
+    pub fix_attackable: bool,
 }
 
 impl BotConfig {
@@ -724,6 +729,27 @@ fn compact_inv(slots: &[InvItem]) -> String {
         "空".to_string()
     } else {
         parts.join(",")
+    }
+}
+
+/// 当前选中的快捷栏格与物品（容器 0 尚未同步时返回 None）。
+pub fn equip_snapshot(name: &str) -> Option<(i8, InvItem)> {
+    let g = global().lock().unwrap_or_else(|e| e.into_inner());
+    let b = g
+        .bots
+        .iter()
+        .find(|b| b.config.name.eq_ignore_ascii_case(name))?;
+    let slots = b.containers.get(&0)?;
+    let slot = b.selected_hotbar.clamp(0, 8) as usize;
+    let item = slots.get(slot).copied().unwrap_or_default();
+    Some((slot as i8, item))
+}
+
+/// 更新本地选中的快捷栏格（0~8）。
+pub fn set_selected_hotbar(name: &str, slot: i32) {
+    let mut g = global().lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(b) = g.bots.iter_mut().find(|b| b.config.name.eq_ignore_ascii_case(name)) {
+        b.selected_hotbar = slot.clamp(0, 8);
     }
 }
 
@@ -1471,6 +1497,24 @@ pub fn clear_player_exp(name: &str) {
     if let Some(b) = g.bots.iter_mut().find(|b| b.config.name.eq_ignore_ascii_case(name)) {
         b.player_exp = PlayerExp::default();
     }
+}
+
+/// 设置页「无法被攻击」开关全局切换时，同步到所有已注册账号。
+pub fn set_fix_attackable_all(enabled: bool) {
+    let mut g = global().lock().unwrap_or_else(|e| e.into_inner());
+    for b in &mut g.bots {
+        b.config.fix_attackable = enabled;
+    }
+}
+
+/// 当前账号是否开启「无法被攻击」修复（设置页开关关闭时 true）。
+pub fn fix_attackable(name: &str) -> bool {
+    let g = global().lock().unwrap_or_else(|e| e.into_inner());
+    g.bots
+        .iter()
+        .find(|b| b.config.name.eq_ignore_ascii_case(name))
+        .map(|b| b.config.fix_attackable)
+        .unwrap_or(false)
 }
 
 /// Reconnect delay for a bot, read from its pushed config (UI 的 10~30s 区间).

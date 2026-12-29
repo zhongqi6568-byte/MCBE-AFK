@@ -1,5 +1,6 @@
 package com.be.afk
 
+import com.example.couitpl.BotOptions
 import com.example.couitpl.Strings
 
 import android.content.Context
@@ -116,6 +117,8 @@ object BotStore {
             put("protocol", cfg.protocol)
             put("reconnect_min", cfg.reconnectMin)
             put("reconnect_max", cfg.reconnectMax)
+            // 设置页开关「无法被攻击」开启(=true)时不修复；关闭时传 true 启用修复。
+            put("fix_attackable", !BotOptions.unattackable.value)
             put("diag", result.diag)
             result.creds?.let { creds ->
                 put("auth", JSONObject().apply {

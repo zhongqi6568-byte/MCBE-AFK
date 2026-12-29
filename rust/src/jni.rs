@@ -76,6 +76,17 @@ pub extern "C" fn Java_com_be_afk_NativeBridge_command(
     }
 }
 
+/// 设置页「无法被攻击」修复开关（全局，立即作用到已注册/运行中的账号）。
+#[no_mangle]
+pub extern "C" fn Java_com_be_afk_NativeBridge_setFixAttackable(
+    _env: JNIEnv,
+    _cls: JClass,
+    enabled: jboolean,
+) -> jint {
+    crate::state::set_fix_attackable_all(enabled != 0);
+    0
+}
+
 #[no_mangle]
 pub extern "C" fn Java_com_be_afk_NativeBridge_snapshot(
     mut env: JNIEnv,

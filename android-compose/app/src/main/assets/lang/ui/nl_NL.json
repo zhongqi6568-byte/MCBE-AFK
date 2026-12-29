@@ -230,5 +230,9 @@
   "Online: refresh credentials error: {0}": "Online: fout bij vernieuwen van aanmeldgegevens: {0}",
   "{0} (protocol {1})": "{0} (protocol {1})",
   "/sdcard/BotsFile/ChatMessages/<account name>": "/sdcard/BotsFile/ChatMessages/<account name>",
-  "Unknown player ({0})": "Onbekende speler ({0})"
+  "Unknown player ({0})": "Onbekende speler ({0})",
+  "Cannot be attacked": "Kan niet worden aangevallen",
+  "On: keep unfixed (default); Off: auto fix": "Aan: niet repareren (standaard); Uit: automatisch repareren",
+  "Held item slot": "Sleuf handitem",
+  "Hotbar slot (1-9)": "Snelbalkvak (1-9)"
 }

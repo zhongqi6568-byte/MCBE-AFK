@@ -230,5 +230,9 @@
   "Online: refresh credentials error: {0}": "Онлайн: грешка при опресняване на удостоверенията: {0}",
   "{0} (protocol {1})": "{0} (протокол {1})",
   "/sdcard/BotsFile/ChatMessages/<account name>": "/sdcard/BotsFile/ChatMessages/<account name>",
-  "Unknown player ({0})": "Непознат играч ({0})"
+  "Unknown player ({0})": "Непознат играч ({0})",
+  "Cannot be attacked": "Не може да бъде атакуван",
+  "On: keep unfixed (default); Off: auto fix": "Вкл.: без поправка (по подразбиране); Изкл.: автоматична поправка",
+  "Held item slot": "Слот за предмет в ръка",
+  "Hotbar slot (1-9)": "Слот от лентата (1-9)"
 }

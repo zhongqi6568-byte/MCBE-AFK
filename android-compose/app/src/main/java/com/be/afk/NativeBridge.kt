@@ -25,6 +25,9 @@ object NativeBridge {
     /** Push a JSON Cmd to a running bot. Returns 0 on success. */
     external fun command(name: String, cmdJson: String): Int
 
+    /** 设置页「无法被攻击」修复开关：true = 修复，false = 不修复。 */
+    external fun setFixAttackable(enabled: Boolean): Int
+
     /** JSON array of all bot snapshots. */
     external fun snapshot(): String
 

@@ -230,5 +230,9 @@
   "Online: refresh credentials error: {0}": "Σε σύνδεση: σφάλμα ανανέωσης διαπιστευτηρίων: {0}",
   "{0} (protocol {1})": "{0} (πρωτόκολλο {1})",
   "/sdcard/BotsFile/ChatMessages/<account name>": "/sdcard/BotsFile/ChatMessages/<account name>",
-  "Unknown player ({0})": "Άγνωστος παίκτης ({0})"
+  "Unknown player ({0})": "Άγνωστος παίκτης ({0})",
+  "Cannot be attacked": "Δεν μπορεί να δεχθεί επίθεση",
+  "On: keep unfixed (default); Off: auto fix": "Ενεργό: χωρίς διόρθωση (προεπιλογή); Ανενεργό: αυτόματη διόρθωση",
+  "Held item slot": "Θέση αντικειμένου στο χέρι",
+  "Hotbar slot (1-9)": "Θέση γρήγορης μπάρας (1-9)"
 }

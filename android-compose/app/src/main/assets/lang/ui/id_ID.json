@@ -230,5 +230,9 @@
   "Online: refresh credentials error: {0}": "Online: kesalahan penyegaran kredensial: {0}",
   "{0} (protocol {1})": "{0} (protokol {1})",
   "/sdcard/BotsFile/ChatMessages/<account name>": "/sdcard/BotsFile/ChatMessages/<nama akun>",
-  "Unknown player ({0})": "Pemain tidak dikenal ({0})"
+  "Unknown player ({0})": "Pemain tidak dikenal ({0})",
+  "Cannot be attacked": "Tidak bisa diserang",
+  "On: keep unfixed (default); Off: auto fix": "Aktif: jangan perbaiki (default); Nonaktif: perbaiki otomatis",
+  "Held item slot": "Slot item di tangan",
+  "Hotbar slot (1-9)": "Slot bilah cepat (1-9)"
 }

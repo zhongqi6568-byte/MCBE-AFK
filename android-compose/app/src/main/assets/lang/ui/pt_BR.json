@@ -230,5 +230,9 @@
   "Online: refresh credentials error: {0}": "Online: erro ao atualizar credenciais: {0}",
   "{0} (protocol {1})": "{0} (protocolo {1})",
   "/sdcard/BotsFile/ChatMessages/<account name>": "/sdcard/BotsFile/ChatMessages/<nome da conta>",
-  "Unknown player ({0})": "Jogador desconhecido ({0})"
+  "Unknown player ({0})": "Jogador desconhecido ({0})",
+  "Cannot be attacked": "Não pode ser atacado",
+  "On: keep unfixed (default); Off: auto fix": "Ligado: não corrigir (padrão); Desligado: corrigir automaticamente",
+  "Held item slot": "Slot do item na mão",
+  "Hotbar slot (1-9)": "Slot da barra de atalhos (1-9)"
 }

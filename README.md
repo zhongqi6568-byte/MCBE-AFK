@@ -4,7 +4,7 @@
 
 **Android Minecraft Bedrock Edition AFK Bot · 安卓我的世界基岩版挂机机器人**
 
-[![Version](https://img.shields.io/badge/version-0.9.73-blue?style=for-the-badge)](https://github.com/zhongqi6568-byte/MCBE-AFK/releases)
+[![Version](https://img.shields.io/badge/version-0.9.75-blue?style=for-the-badge)](https://github.com/zhongqi6568-byte/MCBE-AFK/releases)
 [![Platform](https://img.shields.io/badge/platform-Android%2010%2B-green?style=for-the-badge&logo=android)](https://developer.android.com)
 [![Protocol](https://img.shields.io/badge/protocol-1.26.00~1.26.70-orange?style=for-the-badge)](https://minecraft.wiki)
 [![License](https://img.shields.io/badge/license-Apache--2.0-red?style=for-the-badge)](LICENSE)
@@ -28,7 +28,7 @@
 
 - 作者：**zhongqi**
 - 仓库：<https://github.com/zhongqi6568-byte/MCBE-AFK>
-- 当前版本：**0.9.73**
+- 当前版本：**0.9.75**
 - 支持协议：**1.26.00 ~ 1.26.70**（1.26.0 / 1.26.10 / 1.26.20 / 1.26.30 / 1.26.40 / 1.26.44 / 1.26.45 / 1.26.50 / 1.26.60 / 1.26.70）
 
 ### 主要功能
@@ -45,6 +45,7 @@
   - 第二张卡片列出全部已保存账号（含离线）及其挂机状态；
   - 支持切换聊天信息、坐标信息与背包信息子页。
 - **背包/物品**：协议层同步背包，支持选中移动、互换位置、长按拆分与滑动移动，显示物品耐久度与物品信息。
+- **皮肤/手持物品/挂机修复**：内置用户提供的 64×64 史蒂夫皮肤（完整 humanoid geometry，在线/离线及全部支持协议版本统一上传）；修复切换/移动物品后的手持物品同步（MobEquipment + PlayerHotbar）；背包页经验卡片下方提供 COUI `TextField`「手持物品选择格」（输入 1~9，1=快捷栏第 1 格）；设置页「挂机服务」卡片提供 COUI Switch「无法被攻击」（默认开启=不修复，关闭=启用加载界面/输入状态/传送确认/死亡重生修复，数值持久化）。
 - **经验值卡片**：背包信息页在「切换玩家」与「背包 UI」卡片之间新增「经验总数值」卡片，随账号切换与 150ms 实时轮询刷新，显示等级、百分比与按原版经验曲线换算的总经验值；切到其他信息卡片、其他页面或退后台时自动取消刷新并清空加载，回到页面后重新加载。
 - **登录凭证静默刷新**：进入账号页或启动挂机前会自动检查并静默刷新该账号的 Microsoft 登录凭证（过期时用保存的 refreshToken 换新链并回写本地会话），无需重新在微软页面选择账号；账号页同时提供「刷新登录凭证」手动入口，刷新失败会提示重新登录该账号。
 - **聊天记录**：按进服会话落盘到 `/sdcard/BotsFile/ChatMessages/<账号名>/`，在线满 1 分钟后生成记录文件，并支持界面内发送聊天；输入以 `/` 开头的文本会按原版客户端指令（CommandRequestPacket）发送，不再被当作普通聊天文本。
@@ -126,7 +127,7 @@ be-afk/
 
 - 作者：**zhongqi**
 - 倉庫：<https://github.com/zhongqi6568-byte/MCBE-AFK>
-- 目前版本：**0.9.73**
+- 目前版本：**0.9.75**
 - 支援協定：**1.26.00 ~ 1.26.70**（1.26.0 / 1.26.10 / 1.26.20 / 1.26.30 / 1.26.40 / 1.26.44 / 1.26.45 / 1.26.50 / 1.26.60 / 1.26.70）
 
 ### 主要功能
@@ -143,6 +144,7 @@ be-afk/
   - 第二張卡片列出全部已儲存帳號（含離線）及其掛機狀態；
   - 支援切換聊天資訊、座標資訊與背包資訊子頁。
 - **背包/物品**：協定層同步背包，支援選中移動、互換位置、長按拆分與滑動移動，顯示物品耐久度與物品資訊。
+- **皮膚/手持物品/掛機修復**：內建使用者提供的 64×64 史蒂夫皮膚（完整 humanoid geometry，線上/離線及全部支援協定版本統一路上傳）；修復切換/移動物品後的手持物品同步（MobEquipment + PlayerHotbar）；背包頁經驗卡片下方提供 COUI `TextField`「手持物品選擇格」（輸入 1~9，1=快捷欄第 1 格）；設定頁「掛機服務」卡片提供 COUI Switch「無法被攻擊」（預設開啟=不修復，關閉=啟用載入介面/輸入狀態/傳送確認/死亡重生修復，數值持久化）。
 - **經驗值卡片**：背包資訊頁在「切換玩家」與「背包 UI」卡片之間新增「經驗總數值」卡片，隨帳號切換與 150ms 即時輪詢重新整理，顯示等級、百分比與依原版經驗曲線換算的總經驗值；切到其他資訊卡片、其他頁面或退到背景時自動取消重新整理並清空載入，回到頁面後重新載入。
 - **登入憑證靜默重新整理**：進入帳號頁或啟動掛機前會自動檢查並靜默重新整理該帳號的 Microsoft 登入憑證（過期時用儲存的 refreshToken 換新鏈並寫回本機會話），無需重新在微軟頁面選擇帳號；帳號頁同時提供「重新整理登入憑證」手動入口，重新整理失敗會提示重新登入該帳號。
 - **聊天紀錄**：依進服會話寫入 `/sdcard/BotsFile/ChatMessages/<帳號名>/`，線上滿 1 分鐘後產生紀錄檔案，並支援介面內傳送聊天；輸入以 `/` 開頭的內容會按原版用戶端指令（CommandRequestPacket）發送，不再被當作一般聊天文字。
@@ -224,7 +226,7 @@ It uses a single-process architecture with a **Kotlin + Jetpack Compose UI shell
 
 - Author: **zhongqi**
 - Repository: <https://github.com/zhongqi6568-byte/MCBE-AFK>
-- Current version: **0.9.73**
+- Current version: **0.9.75**
 - Supported protocols: **1.26.00 ~ 1.26.70** (1.26.0 / 1.26.10 / 1.26.20 / 1.26.30 / 1.26.40 / 1.26.44 / 1.26.45 / 1.26.50 / 1.26.60 / 1.26.70)
 
 ### Features
@@ -241,6 +243,7 @@ It uses a single-process architecture with a **Kotlin + Jetpack Compose UI shell
   - A second card lists all saved accounts (including offline) with their AFK status;
   - Sub-pages for chat, coordinates, and inventory.
 - **Inventory**: Synced through the protocol layer; supports select-to-move, swap, long-press split, and drag-to-move, showing durability and item details.
+- **Skin / held item / AFK fixes**: Ships the user-provided 64×64 Steve skin (full humanoid geometry, uploaded uniformly for online/offline logins across all supported protocol versions); fixes held-item sync after moving/switching items (MobEquipment + PlayerHotbar); adds a COUI `TextField` card "Held item slot" below the experience card on the inventory page (1-9, 1 = first hotbar slot); adds a COUI Switch "Cannot be attacked" in Settings → AFK Service card (default ON = unfixed; OFF = enable loading-screen / input-state / teleport-ack / death-respawn fixes, persisted).
 - **Experience card**: On the Inventory info page, a "Total experience" card sits between the account switcher and the inventory UI, refreshing in real time (150 ms) per account and showing level, progress percentage, and total XP converted with the vanilla XP curve. Polling and loading stop when switching to another info card/page or going to the background, and resume on return.
 - **Silent sign-in refresh**: Opening an account page or starting AFK automatically checks and silently refreshes that account's Microsoft credentials (refreshing expired tokens via the saved refreshToken and writing the updated session back locally) without picking the account on the Microsoft page again. A manual "Refresh sign-in" entry is also available on the account page, with a re-login hint on failure.
 - **Chat logs**: Written per online session to `/sdcard/BotsFile/ChatMessages/<account name>/` after being online for 1 minute; supports sending chat from the UI. Messages starting with `/` are sent as vanilla-style client commands (CommandRequestPacket) instead of plain chat text.

@@ -6,7 +6,7 @@
 
 ## 零、怎么给上游原版打上这些改动（精简包没有 refs 时）
 
-完整版源码包（`be-afk-source-full-0.9.73.tar.gz`）已带打好补丁的 `refs/bedrock-rs`；**精简包（`be-afk-source-norefs-0.9.73.tar.gz`）只有 `be-afk/`（且已移除 keystore 与 release 签名配置），需按下面先准备 refs**（保持 `<项目根>/be-afk` 与 `<项目根>/refs/bedrock-rs` 同级）：
+完整版源码包（`be-afk-source-full-0.9.75.tar.gz`）已带打好补丁的 `refs/bedrock-rs`；**精简包（`be-afk-source-norefs-0.9.75.tar.gz`）只有 `be-afk/`（且已移除 keystore 与 release 签名配置），需按下面先准备 refs**（保持 `<项目根>/be-afk` 与 `<项目根>/refs/bedrock-rs` 同级）：
 
 ```bash
 cd <项目根>
@@ -206,3 +206,13 @@ B 类需要手工回退：删除 `core/src/skip_nbt.rs` 及其在 `core/src/lib.
 | 662~898 | 更早版本（未启用） | — | ✅ 对应 packet / enum 字段 |
 
 全部 1.26.0~1.26.70 正式版（924/944/975/1001/2168/2169/2193/2225/2259）均已启用；旧 4 个版本的 `generated.rs` 已补 A 类补丁，StartGame 的 NBT 字段由 v924/v944/v1001 自身 `start_game.rs` 的 `SkipNbt` 覆盖（975 复用 v944 类型）。
+
+## 八、0.9.73~0.9.75 与 refs 的边界（自研 Rust 内核改动另见说明）
+
+- **结论：0.9.73 ~ 0.9.75 期间 `refs/bedrock-rs` 没有任何新增改动，`be-afk/patches/bedrock-rs-afk.patch` 也保持不变。** 这三个版本涉及的协议能力（`CommandRequestPacket`、`MobEquipmentPacket`、`InteractPacket`、`ServerBoundLoadingScreenPacket`、`RespawnPacket`、`PlayerAuthInputPacket`、`MovePlayerPacket`、`PlayerHotbarPacket`、`ClientData` 皮肤字段、`NetworkItemStackDescriptor` 各版本 V2）均直接使用 refs 现有定义；精简包仍按本文零章「克隆上游 + `git apply patches/bedrock-rs-afk.patch`」准备 refs 即可，无需额外补丁或手工步骤。
+- 这三个版本的自研 Rust cdylib 内核（`be-afk/rust`）改动如下（不属于 refs 补丁；完整细节见 `HANDOFF.md` 附录 A 与 `BE挂机Bot_开发与修复全记录.md` 6.44）：
+  1. **0.9.73 `/` 指令**：`bedrock.rs` 两套版本宏新增 `make_command_packet(command, player_unique_id)`，构造 `v898::CommandRequestPacket`（`CommandOriginType::Player`、随机 UUID、空 request_id/version、`internal=false`、`player_id=runtime_id`）；`bedrock_core.rs` 的 `Cmd::Chat` 按 `/` 前缀分流，`Cmd::Command` 自动补 `/`。
+  2. **0.9.74 史蒂夫皮肤/ClientData**：新增 `rust/assets/steve_skin.rgba`、`skin_geometry.json`、`skin_resource_patch.json`；`steve_skin_fields()` 缓存 Base64；`apply_steve_skin` 写入 64×64 RGBA、完整 geometry、`skin_geometry_version=Base64("0.0.0")`、resource patch、UUID `SkinId`、`arm_size="wide"`，清空披风/Persona；`apply_android_client_data` 在线/离线统一按 Android ClientData 填充（`DeviceOS=1`、`SAMSUNG SM-S918B`、Touch 输入、`ui_profile=1`、`platform_type=1`、`graphics_mode=1`、`max_view_distance=22`、`memory_tier=4`、`en_GB`、`compatible_with_client_side_chunk_gen=true`）。
+  3. **0.9.74 手持物品同步**：四个背包宏新增 `make_mob_equipment`/`make_mouse_over_nothing`（`InteractPacket` 的 `InteractUpdate`=4 即 `MouseOverEntity`，目标 0）；`sync_held_item` 在槽位/内容变化或强制时先发 Interact（槽位或 item.id 变化）再发 MobEquipment；服务端自身 MobEquipment 置基线防回声；`PlayerHotbarPacket` 更新选中格并强制同步。
+  4. **0.9.75 手持选择格**：`Cmd::SelectHotbar { slot: u32 }`，Rust clamp 0~8、更新 `selected_hotbar` 并立即 `sync_held_item(force=true)`；Kotlin 背包页经验卡片下方 COUI `TextField` 限制单个 1~9 并发送该指令。
+  5. **0.9.74 无法被攻击开关**：`BotConfig.fix_attackable`（默认 false，Kotlin 开关默认开启=不修复，持久化 `bot_options/unattackable`）；开启修复时 StartGame 走 `ServerBoundLoadingScreenPacket(Start/End)` + `SetLocalPlayerAsInitialized`，`PlayerAuthInput` 按旧/新协议补 `BlockBreakingDelayEnabled`/`VerticalCollision`/`HandleTeleport`（旧版位 48/50/37）、站立速度 `(0,-0.0784,0)`、Screen 模式、Touch 交互、视线向量，`MovePlayer` 自身传送置 `teleport_pending`，`Respawn` 状态机按 `ClientReadyToSpawn`→`PlayerAction(Respawn)` 处理（手写 packet id 36 负载兼容 v2259）。

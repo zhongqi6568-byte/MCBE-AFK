@@ -433,6 +433,7 @@ class MainActivity : ComponentActivity() {
         BgPrefs.load(this)
         LangPrefs.load(this)
         ServerStore.load(this)
+        BotOptions.load(this)
         // 第一次启动弹出 COUI 原生 OverlayDialog 使用须知，同意后再去申请存储权限；
         // 已经同意过的老用户保持原有逻辑：启动时检查权限，未授权则跳设置页。
         if (UiPrefs.statementAccepted.value) {
@@ -1875,6 +1876,15 @@ private fun ModulePage(onPickBackground: () -> Unit) {
                 summary = Strings.baseIntervalSummary,
                 valueText = "${BotState.baseIntervalMs.longValue} ms",
                 valueRange = 200f..3000f,
+            )
+        }
+        item {
+            // 无法被攻击开关：开启=不修复（默认），关闭=修复；数值持久化在 SharedPreferences。
+            SwitchPreference(
+                checked = BotOptions.unattackable.value,
+                title = Strings.unattackableTitle,
+                summary = Strings.unattackableSummary,
+                onCheckedChange = { on -> BotOptions.setUnattackable(ctx, on) },
             )
         }
     }

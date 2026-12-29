@@ -230,5 +230,9 @@
   "Online: refresh credentials error: {0}": "Online: помилка оновлення облікових даних: {0}",
   "{0} (protocol {1})": "{0} (протокол {1})",
   "/sdcard/BotsFile/ChatMessages/<account name>": "/sdcard/BotsFile/ChatMessages/<account name>",
-  "Unknown player ({0})": "Невідомий гравець ({0})"
+  "Unknown player ({0})": "Невідомий гравець ({0})",
+  "Cannot be attacked": "Неможливо атакувати",
+  "On: keep unfixed (default); Off: auto fix": "Увімк.: не виправляти (за замовчуванням); Вимк.: виправляти автоматично",
+  "Held item slot": "Слот предмета в руці",
+  "Hotbar slot (1-9)": "Слот панелі швидкого доступу (1-9)"
 }

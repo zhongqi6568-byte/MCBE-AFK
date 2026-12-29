@@ -1,7 +1,13 @@
 第三方开源许可
 ================
 
-本应用（“be-afk”）包含或链接以下第三方开源软件。下列许可证适用于相应组件。完整许可证文本可在所附网址查看。
+本应用（“be-afk”）包含或链接以下第三方开源软件。下列许可证适用于相应组件。完整16. acacia-auth 皮肤几何文件（史蒂夫皮肤）
+   元件：rust/assets/skin_geometry.json、rust/assets/skin_resource_patch.json（经 Base64 编码后随登录 ClientData 上传的经典 humanoid 模型几何与 resource patch），以及用户提供的 64x64 史蒂夫皮肤贴图 rust/assets/steve_skin.rgba。
+   許可證：MIT License（几何 JSON）；皮肤贴图由用户提供（Minecraft 默认皮肤外观，版权归 Mojang AB）
+   版權：acacia-rs contributors（几何 JSON）；Mojang AB（皮肤外观）
+   網址：https://github.com/acacia-rs/acacia
+
+许可证文本可在所附网址查看。
 
 1. AndroidX / Jetpack Compose
    组件：androidx.compose.*、androidx.activity:activity-compose

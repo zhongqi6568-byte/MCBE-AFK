@@ -230,5 +230,9 @@
   "Online: refresh credentials error: {0}": "Online: chyba při obnovení údajů: {0}",
   "{0} (protocol {1})": "{0} (protokol {1})",
   "/sdcard/BotsFile/ChatMessages/<account name>": "/sdcard/BotsFile/ChatMessages/<account name>",
-  "Unknown player ({0})": "Neznámý hráč ({0})"
+  "Unknown player ({0})": "Neznámý hráč ({0})",
+  "Cannot be attacked": "Nelze zaútočit",
+  "On: keep unfixed (default); Off: auto fix": "Zap.: neopravovat (výchozí); Vyp.: opravit automaticky",
+  "Held item slot": "Slot předmětu v ruce",
+  "Hotbar slot (1-9)": "Slot horké lišty (1-9)"
 }
