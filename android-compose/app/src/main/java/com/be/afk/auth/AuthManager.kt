@@ -1,5 +1,7 @@
 package com.be.afk.auth
 
+import com.example.couitpl.Strings
+
 import android.content.Context
 import android.net.Uri
 import android.util.Log
@@ -102,7 +104,7 @@ object AuthManager {
         pendingState = UUID.randomUUID().toString().replace("-", "")
         val uri = buildAuthorizeUrl(pendingState)
         Log.i(TAG, "opening Microsoft authorize page, state=${pendingState.take(8)}")
-        LogStore.info("正在打开微软授权页面…")
+        LogStore.info(Strings.logLoginOpening)
         state.value = LoginState.Authorizing(uri, pendingState)
     }
 
@@ -113,7 +115,7 @@ object AuthManager {
     fun submitCode(ctx: Context, code: String, returnedState: String?, error: String?, errorDescription: String?) {
         if (state.value !is LoginState.Authorizing) return
         if (pendingState != returnedState) {
-            fail("授权状态校验失败，请重新登录")
+            fail(Strings.loginAuthStateFailed)
             return
         }
         if (!error.isNullOrBlank()) {
@@ -121,7 +123,7 @@ object AuthManager {
             return
         }
         if (code.isBlank()) {
-            fail("微软未返回授权码，请重新登录")
+            fail(Strings.loginNoCode)
             return
         }
 
@@ -133,11 +135,11 @@ object AuthManager {
                 val cfg = appConfig()
 
                 Log.i(TAG, "exchanging authorization code for MSA token")
-                LogStore.info("授权完成，正在换取微软账号…")
+                LogStore.info(Strings.logLoginExchangingMsa)
                 val token: MsaToken = http.executeAndHandle(MsaAuthCodeTokenRequest(cfg, code))
 
                 Log.i(TAG, "MSA token authorized, building Bedrock auth")
-                LogStore.info("正在换取游戏身份…")
+                LogStore.info(Strings.logLoginExchangingGame)
                 val auth = BedrockAuthManager.create(http, GAME_VERSION).msaApplicationConfig(cfg).login(token)
 
                 val profile = auth.xboxUserProfile.upToDate
@@ -150,11 +152,11 @@ object AuthManager {
                 val settings = profile?.settings.orEmpty()
                 val gamertag = settings["Gamertag"]?.takeIf { it.isNotBlank() }
                     ?: cert?.identityDisplayName
-                    ?: "未命名账号"
+                    ?: Strings.loginDefaultName
                 val msaUserId = profile?.id?.takeIf { it.isNotBlank() }
                     ?: cert?.identityXuid
                     ?: cert?.identityUuid?.toString()
-                    ?: throw IllegalStateException("微软未返回账号标识")
+                    ?: throw IllegalStateException(Strings.loginNoAccountId)
                 val xuid = cert?.identityXuid.orEmpty()
 
                 val serialized = BedrockAuthManager.toJson(auth).toString()
@@ -163,12 +165,12 @@ object AuthManager {
                     xuid, serialized,
                 )
                 Log.i(TAG, "account saved: ${account.gamertag} (${account.id})")
-                LogStore.info("账号已保存：${account.gamertag}")
+                LogStore.info(Strings.loginAccountSaved(account.gamertag))
                 BotStore.refreshAuthAccounts(appCtx)
                 uiHidden = false
                 withContext(Dispatchers.Main) { state.value = LoginState.Done(account.gamertag) }
             } catch (c: CancellationException) {
-                LogStore.info("已取消登录")
+                LogStore.info(Strings.loginCancelled)
                 uiHidden = false
                 withContext(Dispatchers.Main) { state.value = LoginState.Idle }
             } catch (t: Throwable) {
@@ -179,7 +181,7 @@ object AuthManager {
     }
 
     private fun fail(message: String) {
-        LogStore.error("登录失败：$message")
+        LogStore.error(Strings.loginFailed(message))
         uiHidden = false
         state.value = LoginState.Error(message)
     }
@@ -204,14 +206,14 @@ object AuthManager {
     }
 
     private fun describe(t: Throwable): String = when (t) {
-        is UnknownHostException -> "无法连接微软服务器，请检查网络"
-        is SocketTimeoutException -> "连接超时，请检查网络后重试"
-        is SSLException -> "与微软的安全连接建立失败"
+        is UnknownHostException -> Strings.loginErrNetwork
+        is SocketTimeoutException -> Strings.loginErrTimeout
+        is SSLException -> Strings.loginErrSsl
         is MsaRequestException -> when (t.error?.lowercase()) {
-            "invalid_grant", "expired_token", "bad_verification_code" -> "登录会话已过期，请重新登录"
-            "access_denied", "authorization_declined" -> "登录被拒绝"
-            else -> t.errorMessage ?: "微软登录失败"
+            "invalid_grant", "expired_token", "bad_verification_code" -> Strings.loginErrSessionExpired
+            "access_denied", "authorization_declined" -> Strings.loginErrDenied
+            else -> t.errorMessage ?: Strings.loginErrMicrosoft
         }
-        else -> "${t.javaClass.simpleName}: ${t.message ?: "登录失败，请重试"}"
+        else -> "${t.javaClass.simpleName}: ${t.message ?: Strings.loginErrRetry}"
     }
 }

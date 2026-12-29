@@ -4,7 +4,7 @@
 
 **Android Minecraft Bedrock Edition AFK Bot · 安卓我的世界基岩版挂机机器人**
 
-[![Version](https://img.shields.io/badge/version-0.9.61-blue?style=for-the-badge)](https://github.com/zhongqi6568-byte/MCBE-AFK/releases)
+[![Version](https://img.shields.io/badge/version-0.9.73-blue?style=for-the-badge)](https://github.com/zhongqi6568-byte/MCBE-AFK/releases)
 [![Platform](https://img.shields.io/badge/platform-Android%2010%2B-green?style=for-the-badge&logo=android)](https://developer.android.com)
 [![Protocol](https://img.shields.io/badge/protocol-1.26.00~1.26.70-orange?style=for-the-badge)](https://minecraft.wiki)
 [![License](https://img.shields.io/badge/license-Apache--2.0-red?style=for-the-badge)](LICENSE)
@@ -28,12 +28,13 @@
 
 - 作者：**zhongqi**
 - 仓库：<https://github.com/zhongqi6568-byte/MCBE-AFK>
-- 当前版本：**0.9.61**
+- 当前版本：**0.9.73**
 - 支持协议：**1.26.00 ~ 1.26.70**（1.26.0 / 1.26.10 / 1.26.20 / 1.26.30 / 1.26.40 / 1.26.44 / 1.26.45 / 1.26.50 / 1.26.60 / 1.26.70）
 
 ### 主要功能
 
 - **微软正版账号登录**：App 内完成 Microsoft OAuth 授权，支持多账号保存与切换。
+- **信息页服务器状态**：信息页主页面玩家信息卡片下方新增服务器状态卡片；首行「增加服务器信息」点击弹出 COUI `OverlayInputDialog`（标题「服务器」，输入框提示「格式为192.168.0.1:19132」）；下方显示已添加服务器的完整信息：MOTD、版本、协议、玩家数、模式、类型、世界、服务器 ID、延迟，以及在线/离线状态；点击服务器行弹出确认框（标题「删除此服务器信息？」，左取消右删除）可删除该服务器（仅使用 RakNet Unconnected Ping 查询，不登录、不入服，无其它功能）；每秒刷新一次，退后台或离开信息页立即停止刷新。
 - **首次启动使用须知**：首次启动弹出 COUI 原生 `OverlayDialog` 对话框，说明需获取「所有文件访问」权限、请勿使用刚注册的 Microsoft 账号登录（容易被风控锁定，建议注册 2~3 个月后再用）以及免责声明（无视后果与作者无关）；点「不同意并退出」、按返回键或关闭窗口均视为不同意并直接退出应用，同意后才跳转权限页；同意后不再重复弹出。
 - **多账号挂机**：每个账号独立配置服务器地址、端口、协议版本、重连区间和全部上线间隔。
 - **首页快捷操作**：账号/登录卡片与挂机列表之间提供 **全部上线** 与 **全部下线（强制下线）** 两个按钮；深色模式透明材质，浅色模式自动切换为可见按钮配色，支持背景模糊与按压缩放。
@@ -46,9 +47,9 @@
 - **背包/物品**：协议层同步背包，支持选中移动、互换位置、长按拆分与滑动移动，显示物品耐久度与物品信息。
 - **经验值卡片**：背包信息页在「切换玩家」与「背包 UI」卡片之间新增「经验总数值」卡片，随账号切换与 150ms 实时轮询刷新，显示等级、百分比与按原版经验曲线换算的总经验值；切到其他信息卡片、其他页面或退后台时自动取消刷新并清空加载，回到页面后重新加载。
 - **登录凭证静默刷新**：进入账号页或启动挂机前会自动检查并静默刷新该账号的 Microsoft 登录凭证（过期时用保存的 refreshToken 换新链并回写本地会话），无需重新在微软页面选择账号；账号页同时提供「刷新登录凭证」手动入口，刷新失败会提示重新登录该账号。
-- **聊天记录**：按进服会话落盘到 `/sdcard/BotsFile/ChatMessages/<账号名>/`，在线满 1 分钟后生成记录文件，并支持界面内发送聊天。
+- **聊天记录**：按进服会话落盘到 `/sdcard/BotsFile/ChatMessages/<账号名>/`，在线满 1 分钟后生成记录文件，并支持界面内发送聊天；输入以 `/` 开头的文本会按原版客户端指令（CommandRequestPacket）发送，不再被当作普通聊天文本。
 - **日志系统**：脚本日志 / 错误日志 / 详细日志（记录收发数据包）三档，可清空日志与查看路径说明。
-- **多语言**：支持 `简体中文中国大陆 (zh-CN)`、`繁體中文中國台灣 (zh-TW)`、`繁體中文中國香港 (zh-HK)`、`English (US) (en-US)`；首次启动跟随系统语言，设置中可通过 COUI `OverlayListPopup` 切换，日志、聊天、背包、状态、弹窗和通知等界面文案同步更新。
+- **多语言**：支持基岩版语言包 29 种语言（简体中文、繁體中文台灣/香港、English US/UK、Deutsch、Español、Français、Italiano、日本語、한국어、Português、Русский、Nederlands、Български、Čeština、Dansk、Ελληνικά、Suomi、Magyar、Indonesia、Norsk bokmål、Polski、Slovenčina、Svenska、Türkçe、Українська）；首次启动跟随系统语言，设置中可通过 COUI `OverlayListPopup` 切换；物品名称、服务器聊天/进服/退服/死亡/成就消息、日志（含详细日志与旧日志重译）随语言同步切换，25 种新增语言提供核心界面标签（未翻译长文本回退英文）。
 - **外观设置**：底栏样式（液态玻璃 / COUI / 固定）、背景（浅色 / 深色 / 自定义相册图片裁剪）、卡片模糊度与黑白值。
 - **关于页面**：作者 `zhongqi`（点击打开 GitHub 主页）、Apache-2.0 开源许可、随语言切换的第三方开源许可长消息弹窗、检查更新。
 - **应用内更新**：每次进入应用自动请求 GitHub 最新 Release（`https://api.github.com/repos/zhongqi6568-byte/MCBE-AFK/releases/latest`）；检测到比当前版本更高的版本时弹出 COUI `OverlayDialog`，左侧「浏览器」打开 Release 页面，右侧「更新」在应用内下载 `MCBE-AFK-X.X.XX.apk` 并调起系统安装器。
@@ -125,12 +126,13 @@ be-afk/
 
 - 作者：**zhongqi**
 - 倉庫：<https://github.com/zhongqi6568-byte/MCBE-AFK>
-- 目前版本：**0.9.61**
+- 目前版本：**0.9.73**
 - 支援協定：**1.26.00 ~ 1.26.70**（1.26.0 / 1.26.10 / 1.26.20 / 1.26.30 / 1.26.40 / 1.26.44 / 1.26.45 / 1.26.50 / 1.26.60 / 1.26.70）
 
 ### 主要功能
 
 - **微軟正版帳號登入**：App 內完成 Microsoft OAuth 授權，支援多帳號儲存與切換。
+- **資訊頁伺服器狀態**：資訊頁主頁面玩家資訊卡片下方新增伺服器狀態卡片；首行「增加伺服器資訊」點擊彈出 COUI `OverlayInputDialog`（標題「伺服器」，輸入框提示「格式為192.168.0.1:19132」）；下方顯示已新增伺服器的完整資訊：MOTD、版本、協定、玩家數、模式、類型、世界、伺服器 ID、延遲，以及線上/離線狀態；點擊伺服器列彈出確認框（標題「刪除此伺服器資訊？」，左取消右刪除）可刪除該伺服器（僅使用 RakNet Unconnected Ping 查詢，不登入、不入服，無其它功能）；每秒重新整理一次，退後台或離開資訊頁立即停止重新整理。
 - **首次啟動使用須知**：首次啟動彈出 COUI 原生 `OverlayDialog` 對話框，說明需取得「所有檔案存取」權限、請勿使用剛註冊的 Microsoft 帳號登入（容易被風控鎖定，建議註冊 2~3 個月後再用）以及免責聲明（無視後果與作者無關）；點「不同意並退出」、按返回鍵或關閉視窗均視為不同意並直接退出應用，同意後才跳轉權限頁；同意後不再重複彈出。
 - **多帳號掛機**：每個帳號獨立設定伺服器位址、連接埠、協定版本、重連區間與全部上線間隔。
 - **首頁快捷操作**：帳號/登入卡片與掛機列表之間提供 **全部上線** 與 **全部下線（強制下線）** 兩個按鈕；深色模式透明材質，淺色模式自動切換為可見按鈕配色，支援背景模糊與按壓縮放。
@@ -143,9 +145,9 @@ be-afk/
 - **背包/物品**：協定層同步背包，支援選中移動、互換位置、長按拆分與滑動移動，顯示物品耐久度與物品資訊。
 - **經驗值卡片**：背包資訊頁在「切換玩家」與「背包 UI」卡片之間新增「經驗總數值」卡片，隨帳號切換與 150ms 即時輪詢重新整理，顯示等級、百分比與依原版經驗曲線換算的總經驗值；切到其他資訊卡片、其他頁面或退到背景時自動取消重新整理並清空載入，回到頁面後重新載入。
 - **登入憑證靜默重新整理**：進入帳號頁或啟動掛機前會自動檢查並靜默重新整理該帳號的 Microsoft 登入憑證（過期時用儲存的 refreshToken 換新鏈並寫回本機會話），無需重新在微軟頁面選擇帳號；帳號頁同時提供「重新整理登入憑證」手動入口，重新整理失敗會提示重新登入該帳號。
-- **聊天紀錄**：依進服會話寫入 `/sdcard/BotsFile/ChatMessages/<帳號名>/`，線上滿 1 分鐘後產生紀錄檔案，並支援介面內傳送聊天。
+- **聊天紀錄**：依進服會話寫入 `/sdcard/BotsFile/ChatMessages/<帳號名>/`，線上滿 1 分鐘後產生紀錄檔案，並支援介面內傳送聊天；輸入以 `/` 開頭的內容會按原版用戶端指令（CommandRequestPacket）發送，不再被當作一般聊天文字。
 - **日誌系統**：腳本日誌 / 錯誤日誌 / 詳細日誌（記錄收發封包）三檔，可清空日誌與查看路徑說明。
-- **多語言**：支援 `简体中文中国大陆 (zh-CN)`、`繁體中文中國台灣 (zh-TW)`、`繁體中文中國香港 (zh-HK)`、`English (US) (en-US)`；首次啟動跟隨系統語言，設定中可透過 COUI `OverlayListPopup` 切換，日誌、聊天、背包、狀態、彈窗與通知等介面文案同步更新。
+- **多語言**：支援基岩版語言包 29 種語言（簡體中文、繁體中文台灣/香港、English US/UK、Deutsch、Español、Français、Italiano、日本語、한국어、Português、Русский、Nederlands、Български、Čeština、Dansk、Ελληνικά、Suomi、Magyar、Indonesia、Norsk bokmål、Polski、Slovenčina、Svenska、Türkçe、Українська）；首次啟動跟隨系統語言，設定中可透過 COUI `OverlayListPopup` 切換；物品名稱、伺服器聊天/進服/退服/死亡/成就訊息、日誌（含詳細日誌與舊日誌重新翻譯）隨語言同步切換，25 種新增語言提供核心介面標籤（未翻譯長文字回退英文）。
 - **外觀設定**：底欄樣式（液態玻璃 / COUI / 固定）、背景（淺色 / 深色 / 自訂相簿圖片裁剪）、卡片模糊度與黑白值。
 - **關於頁面**：作者 `zhongqi`（點擊開啟 GitHub 主頁）、Apache-2.0 開源授權、隨語言切換的第三方開源授權長訊息彈窗、檢查更新。
 - **應用內更新**：每次進入應用自動請求 GitHub 最新 Release（`https://api.github.com/repos/zhongqi6568-byte/MCBE-AFK/releases/latest`）；偵測到比目前版本更高的版本時彈出 COUI `OverlayDialog`，左側「瀏覽器」開啟 Release 頁面，右側「更新」在應用內下載 `MCBE-AFK-X.X.XX.apk` 並呼叫系統安裝程式。
@@ -222,12 +224,13 @@ It uses a single-process architecture with a **Kotlin + Jetpack Compose UI shell
 
 - Author: **zhongqi**
 - Repository: <https://github.com/zhongqi6568-byte/MCBE-AFK>
-- Current version: **0.9.61**
+- Current version: **0.9.73**
 - Supported protocols: **1.26.00 ~ 1.26.70** (1.26.0 / 1.26.10 / 1.26.20 / 1.26.30 / 1.26.40 / 1.26.44 / 1.26.45 / 1.26.50 / 1.26.60 / 1.26.70)
 
 ### Features
 
 - **Microsoft account sign-in**: Complete Microsoft OAuth authorization inside the app; supports saving and switching multiple accounts.
+- **Info-page server status**: Below the player-info card on the info main page there is a server status card. The first row "Add Server" opens a COUI `OverlayInputDialog` (title "Server", input placeholder "Format: 192.168.0.1:19132"); rows below show full info for added servers (MOTD, version, protocol, players, gamemode, edition, world, server ID, latency, online/offline) using only RakNet Unconnected Ping (no login, no joining, no other features); tapping a server row opens a confirm dialog ("Delete this server?", Cancel left / Delete right) to remove it. Refreshes once per second and stops immediately when the app is in background or the page is left.
 - **First-launch notice**: A native COUI `OverlayDialog` explains the required All Files Access permission, warns not to sign in with a newly registered Microsoft account (easily flagged and locked; wait 2-3 months after registration), and shows a disclaimer. Tapping Disagree, pressing Back, or closing the dialog all count as disagree and exit the app; Agree proceeds to the permission page. It is not shown again after agreeing.
 - **Multi-account AFK**: Independent server address, port, protocol version, reconnect range, and join delay per account.
 - **Home shortcuts**: Two buttons between the account/login card and the AFK list — **Start all** and **Stop all (force stop)**. Transparent material in dark mode, visible button colors in light mode, with background blur and press scale enabled.
@@ -240,9 +243,9 @@ It uses a single-process architecture with a **Kotlin + Jetpack Compose UI shell
 - **Inventory**: Synced through the protocol layer; supports select-to-move, swap, long-press split, and drag-to-move, showing durability and item details.
 - **Experience card**: On the Inventory info page, a "Total experience" card sits between the account switcher and the inventory UI, refreshing in real time (150 ms) per account and showing level, progress percentage, and total XP converted with the vanilla XP curve. Polling and loading stop when switching to another info card/page or going to the background, and resume on return.
 - **Silent sign-in refresh**: Opening an account page or starting AFK automatically checks and silently refreshes that account's Microsoft credentials (refreshing expired tokens via the saved refreshToken and writing the updated session back locally) without picking the account on the Microsoft page again. A manual "Refresh sign-in" entry is also available on the account page, with a re-login hint on failure.
-- **Chat logs**: Written per online session to `/sdcard/BotsFile/ChatMessages/<account name>/` after being online for 1 minute; supports sending chat from the UI.
+- **Chat logs**: Written per online session to `/sdcard/BotsFile/ChatMessages/<account name>/` after being online for 1 minute; supports sending chat from the UI. Messages starting with `/` are sent as vanilla-style client commands (CommandRequestPacket) instead of plain chat text.
 - **Logs**: Script logs / error logs / detailed logs (packet send/receive data), with clear-logs and path help.
-- **Localization**: Supports `简体中文中国大陆 (zh-CN)`, `繁體中文中國台灣 (zh-TW)`, `繁體中文中國香港 (zh-HK)`, and `English (US) (en-US)`. First launch follows the system language; switchable in Settings via COUI `OverlayListPopup`. Logs, chat, inventory, status, dialogs, and notifications update immediately.
+- **Localization**: Supports all 29 Bedrock language-pack languages (Simplified Chinese, Traditional Chinese TW/HK, English US/UK, Deutsch, Español, Français, Italiano, 日本語, 한국어, Português, Русский, Nederlands, Български, Čeština, Dansk, Ελληνικά, Suomi, Magyar, Indonesia, Norsk bokmål, Polski, Slovenčina, Svenska, Türkçe, Українська). First launch follows the system language; switchable in Settings via COUI `OverlayListPopup`. Item names, server chat/join/leave/death/achievement messages, and logs (including detailed logs and re-translation of existing entries) follow the selected language; the 25 newly added languages ship core UI labels and fall back to English for untranslated long text.
 - **Appearance**: Bottom bar style (liquid glass / COUI / fixed), background (light / dark / custom gallery image crop), card blur and tint.
 - **About page**: Author `zhongqi` (opens GitHub profile), Apache-2.0 open-source license, localized third-party open-source licenses in a long-message dialog, and check for updates.
 - **In-app updates**: On every launch, checks the latest GitHub Release (`https://api.github.com/repos/zhongqi6568-byte/MCBE-AFK/releases/latest`). If a newer version is found, shows a COUI `OverlayDialog`: **Browser** opens the Release page; **Update** downloads `MCBE-AFK-X.X.XX.apk` inside the app and launches the system installer.

@@ -1,7 +1,7 @@
 # BE 挂机 Bot 开发与修复全记录
 
 > 安卓端 Minecraft 基岩版（BE）协议层挂机 Bot：Kotlin Compose 壳 + Rust cdylib 纯协议内核。
-> **当前版本：0.9.61 / versionCode 73。** 本文历史记录保留，但涉及路径/版本/功能的部分已按 2026-12-26 当前源码更新；构建、改代码与验证以 `HANDOFF.md` 为准。
+> **当前版本：0.9.73 / versionCode 85。** 本文历史记录保留，但涉及路径/版本/功能的部分已按 2026-12-26 当前源码更新；构建、改代码与验证以 `HANDOFF.md` 为准。
 > 本文汇总**项目目标、选型决策、实现方式、已实现行为、演进改动过程、每条 bug 的现象/根因/定位手段/修复方式、编码约定、构建纪律与待办**，供接手 AI 或新对话框快速对齐。
 > 状态口径：每条结论标注 **【已真机验证】/【编译通过，待真机验证】/【未完成】**，不把编译通过当成真机修好。
 > 记录基准：2026-12-25 源码。
@@ -513,6 +513,124 @@ git -C refs/bedrock-rs apply "$(pwd)/be-afk/patches/bedrock-rs-afk.patch"
 - 源码包同步为 `be-afk-source-full-0.9.61.tar.gz` 与 `be-afk-source-norefs-0.9.61.tar.gz`；文档全部同步到 0.9.61。
 - **状态**：【已构建/待真机验证】。
 
+---
+
+### 6.30 信息页服务器状态卡片（0.9.62）
+- **需求**：主信息页玩家信息卡片下方新增「服务器状态」卡片（行内无小字）：第一条「增加服务器信息」点击用 COUI `OverlayInputDialog`（标题「服务器」，输入框预览改成「格式为192.168.0.1:19132」）；下面列出已添加服务器的状态；每秒刷新一次，退后台立即停止；查询仅作服务器状态查询，不登录、不加其它功能；同步更新第三方开源许可。
+- **实现**：
+  - 新增 `android-compose/app/src/main/java/com/example/couitpl/ServerStatus.kt`：`ServerStore`（`SharedPreferences("servers")` 的 `list`，每行一个地址；`normalize` 校验 `host:port`）、`ServerPingState`、`pingServers`。查询为自实现 RakNet **Unconnected Ping**（UDP `0x01` + 时间戳 + magic `00ffff00fefefefefdfdfdfd12345678` + GUID，接收 `0x1c` 后按偏移 33 取 2 字节大端长度、偏移 35 取 UTF-8 MOTD JSON，解析 `players.online/max`），单次超时 800ms、多地址并发，纯 UDP 查询，不触发登录/微软认证/入服。
+  - `MainActivity.kt`：`MainInfoPage` 新增参数 `active`、`onAddServer`；在账号卡片下方渲染第三张 `Group` 卡片：首行 `BasicComponent(title = Strings.addServerInfo, onClick = onAddServer)`；随后每个地址一行 `InfoRow`，值按状态显示「查询中… / 在线 x/y / 在线 / 离线」（在线 `Accent`、离线 `Bad`），无 summary 小字。`LaunchedEffect(servers, active, foreground)` 仅在 `active = selected == 0` 且 `AppVisibility.visible.value` 时循环，每轮记录开始时间，`delay(1000 - 耗时)` 保持约 1s 一次；离开信息页或退后台协程即取消；`servers` 为空时清空结果。
+  - `App()` 增加 `addServerDialog/addServerValue/addServerError` 状态与 `OverlayInputDialog`（在 Scaffold 内容层、与其它 COUI 弹窗并列）：`title = Strings.serverDialogTitle`（「服务器」）、`label = Strings.serverDialogPlaceholder`（「格式为192.168.0.1:19132」）、`value/onValueChange`、`negative = 取消`、`positive = 确认`（非法格式时 `summary` 显示红色 `Strings.serverAddressInvalid` 并保持弹窗；合法则 `ServerStore.add` 后关闭）、`onDismissRequest` 关闭。`onCreate` 增加 `ServerStore.load(this)`。
+  - `Lang.kt` 新增四语言文案：`addServerInfo / serverDialogTitle / serverDialogPlaceholder / serverAddressInvalid / serverQuerying / serverOnline / serverOffline / serverOnlineWithPlayers`。
+  - **第三方开源许可**：`THIRD_PARTY_LICENSES.md` 与 `assets/licenses/THIRD_PARTY_LICENSES*.txt` 更新，新增第 13 项 `Android Platform JSON (org.json)`（Apache-2.0，用于解析 Ping 响应）；同时重写四语言 license 文本与 `THIRD_PARTY_LICENSES.txt`，修复中文文件缺失 NetherNet/WebRTC、Mozilla CA 条目及 zh-CN 头部截断问题。
+- **版本/产物**：`0.9.61 / 73` → `0.9.62 / 74`；Rust 内核未改，`libbe_afk.so` 不变。Gradle `assembleRelease` 成功；`be_afk_0.9.62_fixed.apk`（74,629,372 字节，SHA-256 `50e5c4ae6a521a3f2561e8d84284937f395eecb96e583012855b820626211c7d`）。
+- **源码包/文档**：`be-afk-source-full-0.9.62.tar.gz` 与 `be-afk-source-norefs-0.9.62.tar.gz`；HANDOFF、接手参考、README（三语）、refs内核改动说明、本文件（6.30 / 9.2.33）同步到 0.9.62。
+- **状态**：【已构建/待真机验证】。
+
+---
+
+### 6.31 服务器状态卡片补全完整信息（0.9.63）
+- 用户在真机看到 `mcywx.top:19132` 只显示「在线」，反馈要完整版信息。
+- 解析增强（`ServerStatus.kt`）：`ServerPingState` 增加 `motdLines / version / protocol / gamemode / edition / levelName / serverId / latencyMs`；Pong 不再依赖 33/35 固定偏移和长度字段，改为从载荷定位首个 `{` 到最后一个 `}` 后解析 JSON；`JSONObject` 失败时 `salvageJson` 正则兜底（第三方服 MOTD 可能有未转义字符）；统计 ping 往返毫秒数。仍为纯 RakNet Unconnected Ping，无登录/入服。
+- 展示（`MainActivity.kt`）：服务器行改 `BasicComponent`，标题=地址，右侧=在线/离线/查询中；summary 展示 MOTD、版本（协议）、玩家 x/y、模式、类型（edition）、世界、服务器ID、延迟；离线无详情；无字段时显示「响应无详细信息」。`Lang.kt` 新增 9 条四语言文案（含归属标签）。
+- 版本/产物：`0.9.62 / 74` → `0.9.63 / 75`；`be_afk_0.9.63_fixed.apk`（74,645,756 字节，SHA-256 `afdaf9b551d01617773a61064fa948955228f497c41ff2170d13438173b61067`）；Rust 内核未改。源码包与全部 md 同步到 0.9.63。
+- 状态：【已构建/待真机确认】。
+
+---
+
+### 6.32 服务器信息补全协议/人数 + 点击删除（0.9.64）
+- 用户反馈 0.9.63 延迟已显示但人数和协议没有；另要求点击服务器行弹出 COUI `OverlayDialog` 标题「删除此服务器信息？」左取消右删除。
+- **解析补全**（`ServerStatus.kt`）：
+  - 新增 `anyInt/anyStr` 解析数字/字符串兼容，`fromJsonObj` 支持别名：`protocol/protocolVersion/protocol_version`、`players.{online,max}` 与顶层 `playersOnline/playersMax/onlinePlayers/maxPlayers`、`levelName/worldName`、`gamemode/gameMode` 等；人数有一项即显示（`玩家：x/?`）。
+  - `parsePong` 无论 `JSONObject` 成功与否都再跑 `salvageJson` 并合并缺失字段；`protocol` 仍为空时用 `protocolForVersion(version)` 按 1.26.x → 924/944/975/1001/2168/2169/2193/2225/2259 映射。
+  - Ping 响应缺 `protocol/playersOnline/playersMax` 时调用 `httpProbe`：只读 `GET /v1/join`（https 后 http，500ms 超时，不带 Token、不登录），解析返回 JSON 的 `protocol/version/players/gamemode/edition/levelName/serverId` 并 `mergeExtra` 合并；空 body 或失败不影响原 Ping 结果。仍是纯查询。
+- **删除交互**（`MainActivity.kt` + `ServerStore.remove`）：服务器行 `BasicComponent` 增加 `onClick = { onDeleteServer(address) }`；`App()` 增加 `deleteServerTarget` 状态与 `OverlayDialog`（`title = Strings.deleteServerTitle`「删除此服务器信息？」/ `negative = 取消` 左 / `positive = 删除` 右 / `onDismissRequest` 关闭），确认后 `ServerStore.remove(ctx, address)` 并从 `SharedPreferences("servers")` 的 `list` 删除保存；`InfoPage/MainInfoPage` 增加 `onDeleteServer` 回调；`Lang.kt` 新增 `deleteServerTitle/delete`，`serverInfoPlayers` 接受可空人数。
+- **版本/产物**：`0.9.63 / 75` → `0.9.64 / 76`；Gradle `assembleRelease` 成功；`be_afk_0.9.64_fixed.apk`（74,645,756 字节，SHA-256 `4dba7ff72d0316d1d6caf3280a75077094bbd07f12ce987e099c84d96b642c74`）；Rust 内核未改。源码包与全部 md 同步到 0.9.64。
+- 状态：【已构建/待真机确认】。
+
+---
+
+### 6.33 修复服务器状态卡片只用 JSON 解析导致人数/协议丢失（0.9.65）
+- **根因**：Bedrock 标准 `Unconnected Pong`（0x1c）的载荷是分号格式 `MCPE;MOTD1;protocol;version;online;max;serverId;MOTD2;gamemode;gamemodeId;port4;port6`，不是 JSON；0.9.63/0.9.64 只按 JSON 解析，因此只拿到在线与延迟，人数/协议永远为空（`mcywx.top:19132` 实为 1.26.20 / 协议 975 / 1/19970）。
+- **修复**：`ServerStatus.kt::parsePong` 优先 `parseSemicolonPong`（定位 `MCPE;` 后按 `;` 拆分，取 MOTD1/MOTD2、protocol、version、online、max、serverId、gamemode、edition，protocol 缺失按 version 映射）；`payload` 不是分号格式且以 `{` 开头才走 JSON 解析 + `salvageJson` 兜底；缺字段时仍可只读 `GET /v1/join` 补充。`MainActivity.kt::serverDetailLines` 对 MOTD 去掉 `§x` 颜色码。删除确认框、每秒刷新、后台停止、纯查询不登录等保持不变。
+- **版本/产物**：`0.9.64 / 76` → `0.9.65 / 77`；`be_afk_0.9.65_fixed.apk`（74,645,756 字节，SHA-256 `7e248f19af13d1f24c00121d4bc6a5e4c3f6d909794dc6168a5f4d4a530000a5`）；Rust 内核未改。源码包与全部 md 同步到 0.9.65。
+- 状态：【已构建/待真机确认】。
+
+---
+
+### 6.34 背包物品名/图标修复 + 原版触屏交互（0.9.66）
+- **现象**：背包页所有物品显示 `?`，名称为原始 `oak_planks`。
+- **根因**：`android-compose/app/src/main/assets/inv/` 整个目录在源码/APK 中缺失（`items.json`、`icons/*.png` 均无），`InvAssets.load` 得到空表，`metas[it.name]` 恒为 null。
+- **资产重建**：从 Mojang `bedrock-samples v1.26.70.3-full.zip` 取 `textures/items`、`textures/blocks`、`texts/zh_CN.lang`、`texts/en_US.lang`、`blocks.json`、`textures/item_texture.json`、`textures/terrain_texture.json`，配合 `minecraft-data 1.26.70 items.json`，生成 `assets/inv/items.json`（2110 键，含 `item.*` 别名，字段 `zh/en/tex`）与 `assets/inv/icons/`（1639 个物品图标 + 5 个 `empty_armor_slot_*`，统一 16×16 PNG optimize，约 0.67MB）。中文名优先 `item.<n>.name`/`tile.<n>.name`，补充木板/原木/树叶/树苗/羊毛/地毯/墙/石头等 legacy 规则（`oak_planks` → 橡木板），缺失回退英文名。`InventoryPage.kt` 新增 `invMetaOf()` 兼容 `minecraft:` 前缀/`item.` 别名。
+- **原版触屏交互**（ItemStackRequest Take/Place/Swap）：点按物品格 `InvTake` 整组到光标；光标有物品时点格子 `InvPlace`（空位放入/同类合并/异类互换），手持时按住拖到目标格松手也可放下；长按物品进入拆分选数量，顶部浮层显示 `数量 x/N`，左右滑动按面板宽度 45% 映射 1..N（默认一半），松手 `InvTake` 选中数量到光标再点目标格放下；「放回」走 `InvReturn`；手持卡片加图标；移除旧 `activeKey` 选中/`InvTransfer` 与长按拆一半直接拖逻辑；四语言 `inventoryGestureHint` 同步重写。
+- **许可**：`THIRD_PARTY_LICENSES.md` 与 `assets/licenses/THIRD_PARTY_LICENSES*.txt` 新增 14. Mojang bedrock-samples（Minecraft EULA）与 15. PrismarineJS minecraft-data（MIT）。
+- **版本/产物**：`0.9.65 / 77` → `0.9.66 / 78`；`be_afk_0.9.66_fixed.apk`（75,645,854 字节，SHA-256 `90132555df2e8b606b7312967a11d74470c21c6a696589c779c87f29e376e05d`，已确认含 1639 个背包图标）；Rust 内核未改。源码包与 md 同步到 0.9.66。
+- 状态：【已构建/待真机确认】。
+
+---
+
+### 6.35 背包图标全量补全（0.9.67）
+- **现象**：0.9.66 仍有不少物品图标缺失（食物、工具、盔甲、刷怪蛋、书、弓、船、告示牌、桶、染料、唱片等显示 `?`）。
+- **根因**：上一版图标解析仅做同名匹配，未覆盖资源包里的历史别名与直接文件名差异：`wooden_*`→`wood_*`、`golden_*`→`gold_*`、`beef`→`beef_raw`、`cooked_beef`→`beef_cooked`、`*_dye`→`dye_powder_*`、`<mob>_spawn_egg`→`spawn_egg_<mob>`/`spawn_egg`、`*_sign`→`sign_*`/`sign`、`*_boat`→`boat_*`、`*_bucket`→`bucket_*`、`music_disc_*`→`record_*`、`book`→`book_normal`、`empty_map`→`map_empty`、`firework_rocket`→`fireworks`、`compass`→`compass_item`、`clock`→`clock_item` 等，及 `textures/items|blocks|ui` 下文件名与逻辑名不一致。
+- **修复**：重跑资产生成（源：bedrock-samples v1.26.70.3-full.zip + minecraft-data 1.26.70），增加完整别名候选 + 直接文件（items/blocks/ui）扫描 + blocks/terrain_texture 兜底；图标由 1639 增至 **1972**（含 5 空位底图，16×16 optimize）；`items.json` 2110 键全部 `tex` 非空；仅剩 127 个无原版贴图的教育/化学/技术物品（`element_0~118`、`chemical_heat`、`lab_table`、`material_reducer`、`air`、`unknown`、`invisible_bedrock`、`moving_block`、`client_request_placeholder_block`、`camera`/`item.camera` 等）统一用 `_fallback.png`（paper），界面不再出现 `?`。
+- **版本/产物**：`0.9.66 / 78` → `0.9.67 / 79`；`be_afk_0.9.67_fixed.apk`（75,819,920 字节，SHA-256 `b1a51bdbc1a291b48f0f92663478141f9fb0d7483b43d9b807a0a964caf86323`，含 1972 个 `assets/inv/icons/`）；Gradle 构建通过，Rust 内核未改；源码包/文档同步 0.9.67。
+- 状态：【已构建/待真机确认】。
+
+### 6.36 多语言语言包接入（0.9.68）
+- **需求**：用户上传 AI 精简语言包（29 种语言的 items/blocks/messages/deaths + language_names），要求补齐物品中文、按包内语言扩展应用语言选择，并修复切换语言后日志仍残留中文的问题。
+- **语言与界面**：`AppLang` 扩展到 30 项（包内 29 语言 + zh-HK），显示名取 `language_names.json`，旧语言代号兼容，系统 Locale 自动匹配；设置页语言弹窗 `maxHeight=420.dp`；新增 `ExtraUi` 加载 `assets/lang/ui_extra.json`（25 种新语言核心 70 条标签，未覆盖长文本回退英文）。
+- **物品名**：以用户包为主，合并 `bedrock-samples v1.26.70.3` 29 个 `texts/*.lang` 与 `chemistry/texts/*.lang`、别名/英文名匹配生成 `assets/lang/items/<pack>.json`（29×2110 键），回填 `items.json` 的 `zh`；原先 765 个英文回退物品全部补齐中文（仅 TNT 与极少元素名与英文相同）；`InventoryPage.kt` 新增 `InvI18n` 按当前语言懒加载并随切换刷新。
+- **消息互译**：由 `messages_all.json` 生成 `assets/lang/messages.json`（77 类模板 ×29 语言 + 1964 条模板反推正则；按占位符数量优先匹配，并补 Rust 内核 `加入了游戏`/`离开了游戏` 变体）；新增 `MessageTranslator.kt` 对聊天页/详细日志的服务器进服、退服、聊天、死亡、成就等消息按当前语言重排。
+- **日志本地化**：新增 `LogLocalizer.kt` 在展示层翻译 Rust 中文日志模板（连接、NetherNet、协议切换、重连、背包界面/请求/响应/回滚、玩家列表、物品注册表、坏包、探测详情、背包内部错误等）和旧 Kotlin 中文日志；详细日志的 `TextPacket(聊天: …)`、物品注册表/背包请求包描述同步处理；`BotApp`、`AuthManager`、`OnlineCreds`、`BotStore` 的硬编码中文改 `Strings`；覆盖已有日志条目，切换语言即时重译；原始日志文件与 Rust 内核未改。
+- **许可/文档**：`THIRD_PARTY_LICENSES.md` 与 APK 内四语言许可更新第 14 条（29 语言 texts/*.lang、用户语言包与 assets/lang/* 产出），补齐英文许可 14/15 条并修复此前 zh-TW/zh-HK 许可头部错位/截断。
+- **版本/产物**：`0.9.67 / 79` → `0.9.68 / 80`；APK `be_afk_0.9.68_fixed.apk`（76,544,956 字节，SHA-256 `cc34ae90291833b2ffa7629cb64e4bf2d672c2a57dfde202e20af85173178214`，含 29 份物品名、messages.json、ui_extra.json 与 1972 个图标）；Gradle 构建通过，Rust 内核未改；源码包与 md 同步 0.9.68。
+- 状态：【已构建/待真机确认】。
+
+---
+
+### 6.37 语言文件更新（0.9.69）
+- **更新来源**：用户上传 `语言文件_AI精简版1.26.70更新.zip`（基于 bedrock-samples commit `8f675ac`，29 语言；每语言 15 聊天 + 62 死亡 + 698 物品 + 1380 方块，较旧包新增 184 个名称键，修正 32 条物品/方块译名与 6 条 Realm 消息）。
+- **重生成**：更新语言资产生成器，重生成 `assets/lang/items/*.json`×29、`assets/lang/messages.json`（77 类模板 / 1964 条正则），回填 `assets/inv/items.json` 中文。可见修正：简体 7 项（海晶石砖块、石砖块、錾制/裂纹/苔/虫蚀石砖块、荧光展示框）、繁體 2 项（中繼器、比較器）、日本語 8 项（墙用告示牌与红石中继器/比较器）、en_GB 2 项；bg/cs/pl Realm 消息更新。
+- **许可**：`THIRD_PARTY_LICENSES.md` 与 APK 内五份 `THIRD_PARTY_LICENSES*.txt` 第 14 条补充 1.26.70 更新版语言包来源。
+- **版本/产物**：`0.9.68 / 80` → `0.9.69 / 81`；APK `be_afk_0.9.69_fixed.apk`（76,545,196 字节，SHA-256 `fa5b0281cb3b28b73be784cd8f03d88262e805512e899f7e2b878c36d42b0529`）；Rust 内核与 Kotlin 代码未改；源码包与 md 同步 0.9.69。
+- 状态：【已构建/待真机确认】。
+
+---
+
+### 6.38 修复非中国语言崩溃（0.9.70）
+- **现象**：简体中文以外语言选择偶发崩溃、启动挂机 100% 崩溃。
+- **根因**：`LogLocalizer` 对未匹配规则的日志调用 `MessageTranslator.translate`。中文 `Strings.logStartAfk/startedAfk` 会被日志规则命中提前返回；非中文变成英文后全部进入消息互译，首次在主线程懒编译并扫描 29 语言 1964 条正则，Android 上造成主线程卡死/ANR。
+- **修复**：`LogLocalizer` 移除普通日志消息翻译（聊天页/详细 TextPacket 仍独立调用）；`MessageTranslator` 改为 `init()` 后后台低优先级线程预编译正则（`ConcurrentHashMap`，编译完成前先返回原文，完成后用 Compose 状态触发重组重译），翻译循环与本地化均加异常兜底；`LangPrefs.current()` 为主线程读 Compose 状态、后台读 `@Volatile` 快照，`ExtraUi.lookup` 容错；`InvI18n.load` IO 读取、主线程 `apply` 写状态；`LogStore` 去除共享 `SimpleDateFormat` 并加锁。
+- **版本/产物**：`0.9.69 / 81` → `0.9.70 / 82`；APK `be_afk_0.9.70_fixed.apk`（76,545,196 字节，SHA-256 `bfe30acda689076f99117ac7879c1e7d0674855024dc92efe4143bc88429b298`）；Rust/语言资源/许可未改；源码包与 md 同步 0.9.70。
+- 状态：【已构建/待真机确认】。
+
+---
+
+
+### 6.39 补齐 25 种语言完整界面与日志文案（0.9.71）
+- **问题**：非中文/英文语言大部分 `Strings` 文案仍回退英文。
+- **改动**：`assets/lang/ui_extra.json`（仅 70 条核心标签）替换为 `assets/lang/ui/<pack>.json`×25，每语言 232 条覆盖全部 `Strings` 英文模板（含 `{0}`/`{1}`… 占位符、长文本与换行）；新增 `assets/lang/logs/<pack>.json`×25，每语言 78 条日志规则英文模板翻译（保留 `{1}`…`{4}` 占位符）。`ExtraUi` 支持精确与 `{n}` 模板匹配（长模板优先、结果缓存、懒加载、线程安全），`Strings` 与 `LogLocalizer` 接入；25 种语言界面与日志不再回退英文。更新根许可与 APK 内 5 份许可的语言资源路径说明。
+- **版本/产物**：`0.9.70 / 82` → `0.9.71 / 83`；APK `be_afk_0.9.71_fixed.apk`（76,780,041 字节，SHA-256 `dfe457535f315f0df094ef258b328ee74f25d32fb2c543cfea5c2e2951185c02`）；Rust 内核未改；源码包与 md 同步 0.9.71。
+- 状态：【已构建/待真机确认】。
+
+---
+
+### 6.40 修复 0.9.71 启动崩溃（0.9.72）
+- **问题**：0.9.71 无法打开应用、无限崩溃。
+- **修复**：`ExtraUi` 移除运行时正则编译/匹配，改用纯字符串模板分段匹配，整个 lookup 使用 `runCatching` 兜底并缓存空包防止资源加载失败反复重试；`BotApp.onCreate` 在 `FileLog.init` 后立即安装未捕获异常处理器，并 try-catch `LangPrefs.load`/`MessageTranslator.init`，失败写 `app_debug.log` 并继续启动。保留 25 语言完整界面/日志资源。
+- **版本/产物**：`0.9.71 / 83` → `0.9.72 / 84`；APK `be_afk_0.9.72_fixed.apk`（76,780,041 字节，SHA-256 `58291c84c3ee4c0a08c2be0b8b0fea59fbec2170a404468e79751d115ed7e1af`）；Rust 内核未改；源码包与 md 同步 0.9.72。若仍崩溃，`/sdcard/BotsFile/BotsLog/app_debug.log` 含堆栈。
+- 状态：【已构建/待真机确认】。
+
+---
+
+### 6.41 聊天框 `/` 指令按 CommandRequestPacket 发送（0.9.73 / versionCode 85）
+- **问题**：聊天框输入 `/指令` 后被当成纯文本聊天显示，服务端不执行。
+- **修复**：`rust/src/bedrock.rs` 的 `version_mod!`/`version_mod_old!` 各新增 `make_command_packet`，用 v898+ 的 `CommandRequestPacket`（`command` 带前导 `/`、`CommandOriginType::Player`、随机 UUID、`player_id=runtime_id`、`internal=false`、`version=""`）构造指令包；`bedrock_core.rs` 中 `Cmd::Chat` 以 `/` 开头时改发指令包，普通消息仍发 `TextPacket`；同时实现 `Cmd::Command`（自动补 `/`）。重新编译 `libbe_afk.so` 并替换 `jniLibs/arm64-v8a/libbe_afk.so`；`refs/bedrock-rs` 未改。
+- **版本/产物**：`0.9.72 / 84` → `0.9.73 / 85`；Rust release 构建与 Gradle `assembleRelease` 通过；APK `be_afk_0.9.73_fixed.apk`（77,124,105 字节，SHA-256 `aa27f186ac41d6e6e20d67cc6de9af4caa008884d94817fad2d532eb07fd36e9`）；源码包与 md 同步 0.9.73。
+- 状态：【已构建/待真机确认】。
+
+---
+
 ## 七、编码与对接约定（接手必须遵守）
 
 1. **JNI 符号对齐**：Kotlin 包路径/类名/方法名与 Rust `Java_...` 导出逐段匹配；R8 前保留 NativeBridge 及数据模型类名/方法。
@@ -555,7 +673,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 
 ### 8.3 Android 包
 - 签名：`android-compose/beafk.keystore`，别名 `androiddebug`，密码 `android`（**公开仓库前请移除或换新密钥**）。
-- 版本：versionCode 73 / versionName 0.9.61；`minSdk = 29`（Android 10+）（以 `app/build.gradle.kts` 为准）。
+- 版本：versionCode 85 / versionName 0.9.73；`minSdk = 29`（Android 10+）（以 `app/build.gradle.kts` 为准）。
 - 打包纪律：显式取 `app/build/outputs/apk/release/app-release.apk`；交付前 `aapt dump badging` 核对版本、`unzip -l` 核对内嵌 so；禁止 `find outputs/apk | head -1`。
 - 本机相关、需按环境修改：`local.properties`（sdk.dir）、`rust/.cargo/config.toml`（NDK 路径）。当前 `settings.gradle.kts` 无外部 composite build。
 
@@ -822,6 +940,43 @@ adb pull /sdcard/BotsFile/BotsLog/be_afk.log .   # 需先开启详细日志
 | 2225 | 1.26.60 | 是 |
 | 2259 | 1.26.70 | 是 |
 
+### 9.2.39 多语言语言包接入（0.9.68 / versionCode 80）
+- 应用语言扩展为 30 种；接入用户语言包与 bedrock-samples 29 语言文本生成 `assets/lang/items/*.json`、`assets/lang/messages.json`、`assets/lang/ui_extra.json`；补齐 `items.json` 中文（765 个英文回退清零）；`MessageTranslator` + `LogLocalizer` 实现聊天/死亡消息与 Rust/Kotlin 日志按当前语言本地化并可重译旧日志；许可更新并修补 zh-TW/zh-HK 许可文件；版本 0.9.67/79 → 0.9.68/80；APK `be_afk_0.9.68_fixed.apk`（76,544,956 字节，SHA-256 `cc34ae90291833b2ffa7629cb64e4bf2d672c2a57dfde202e20af85173178214`）；源码包与 md 同步。详见 6.36。
+
+### 9.2.40 语言文件更新（0.9.69 / versionCode 81）
+- 接入 1.26.70 更新版语言包（bedrock-samples commit `8f675ac`），重生成 29 份物品名、messages.json 并回填 items.json 中文；修正简/繁/日/英等若干译名与 Realm 消息；许可更新；版本 0.9.68/80 → 0.9.69/81；APK `be_afk_0.9.69_fixed.apk`（76,545,196 字节，SHA-256 `fa5b0281cb3b28b73be784cd8f03d88262e805512e899f7e2b878c36d42b0529`）；源码包与 md 同步。详见 6.37。
+
+### 9.2.41 修复非中国语言崩溃（0.9.70 / versionCode 82）
+- 修复 `MessageTranslator` 主线程懒编译 1964 条正则造成的非中文语言选语言偶崩/启动挂机必崩；正则改后台预编译，`LogLocalizer` 普通日志不再触发消息翻译，并补充线程安全/容错；版本 0.9.69/81 → 0.9.70/82；APK `be_afk_0.9.70_fixed.apk`（76,545,196 字节，SHA-256 `bfe30acda689076f99117ac7879c1e7d0674855024dc92efe4143bc88429b298`）；源码包与 md 同步。详见 6.38。
+
+### 9.2.42 补齐 25 种语言完整界面与日志文案（0.9.71 / versionCode 83）
+- 25 种非中文/英文语言新增完整 `Strings` 232 条界面文案（`assets/lang/ui/*.json`）与 78 条日志模板翻译（`assets/lang/logs/*.json`）；`ExtraUi` 支持占位符模板匹配与缓存；更新许可路径。版本 0.9.70/82 → 0.9.71/83；APK `be_afk_0.9.71_fixed.apk`（76,780,041 字节，SHA-256 `dfe457535f315f0df094ef258b328ee74f25d32fb2c543cfea5c2e2951185c02`）；源码包与 md 同步。详见 6.39。
+
+### 9.2.43 修复 0.9.71 启动崩溃（0.9.72 / versionCode 84）
+- `ExtraUi` 改纯字符串匹配并全局容错、空包缓存；`BotApp` 提前安装异常处理器并兜底语言/翻译初始化；版本 0.9.71/83 → 0.9.72/84；APK `be_afk_0.9.72_fixed.apk`（76,780,041 字节，SHA-256 `58291c84c3ee4c0a08c2be0b8b0fea59fbec2170a404468e79751d115ed7e1af`）；源码包与 md 同步。详见 6.40。
+
+### 9.2.44 聊天框 `/` 指令修复（0.9.73 / versionCode 85）
+- `Cmd::Chat` 以 `/` 开头改发 `CommandRequestPacket`（`CommandOriginType::Player`、随机 UUID、`player_id=runtime_id`），并实现 `Cmd::Command`；重新编译 `libbe_afk.so` 替换 `jniLibs`，`refs/bedrock-rs` 未改；版本 0.9.72/84 → 0.9.73/85；APK `be_afk_0.9.73_fixed.apk`（77,124,105 字节，SHA-256 `aa27f186ac41d6e6e20d67cc6de9af4caa008884d94817fad2d532eb07fd36e9`）；源码包与 md 同步。详见 6.41。
+
 ## 附录 B：现场账号说明
 - online 号：凭证提取成功（priv_scalar + mp_token 均非空）；
 - offline 号：multiplayer token 为空，回退离线身份；旧账号必须在 App 内退出重登一次才带得上 multiplayer token。
+
+### 9.2.33 信息页服务器状态卡片（0.9.62 / versionCode 74）
+- 主信息页玩家信息卡片下方新增服务器状态卡片：首行「增加服务器信息」弹 COUI `OverlayInputDialog`（标题「服务器」/ 输入提示「格式为192.168.0.1:19132」），下方显示已添加服务器状态；每秒刷新一次，退后台/切页停止；仅 RakNet Unconnected Ping 纯查询，不登录不加其它功能；第三方许可新增 org.json 并补齐四语言许可文本。详见 6.30。
+- 版本 `0.9.61 / 73` → `0.9.62 / 74`；APK `be_afk_0.9.62_fixed.apk`（74,629,372 字节，SHA-256 `50e5c4ae6a521a3f2561e8d84284937f395eecb96e583012855b820626211c7d`）；源码包 full/norefs 同步为 0.9.62，全部 md 更新。
+
+### 9.2.34 服务器状态完整信息（0.9.63 / versionCode 75）
+- `ServerPingState` 与 `SalvageJson` 补全 MOTD/版本/协议/人数/模式/类型/世界/ID/延迟；状态行 summary 全量展示；版本 0.9.62/74 → 0.9.63/75；APK `be_afk_0.9.63_fixed.apk`（74,645,756 字节，SHA-256 `afdaf9b551d01617773a61064fa948955228f497c41ff2170d13438173b61067`）；源码包 0.9.63，md 同步。详见 6.31。
+
+### 9.2.35 服务器协议/人数补全与删除交互（0.9.64 / versionCode 76）
+- 服务器 Ping 解析新增类型/别名容错、正则兜底合并、version→protocol 映射，缺字段时只读 GET /v1/join 补充（无登录）；点击服务器行弹 COUI `OverlayDialog`「删除此服务器信息？」左取消右删除，确认后持久化删除。版本 0.9.63/75 → 0.9.64/76；APK `be_afk_0.9.64_fixed.apk`（74,645,756 字节，SHA-256 `4dba7ff72d0316d1d6caf3280a75077094bbd07f12ce987e099c84d96b642c74`）；源码包 0.9.64，md 同步。详见 6.32。
+
+### 9.2.36 修复 Pong 分号格式解析（0.9.65 / versionCode 77）
+- Bedrock Pong 标准载荷为分号字符串而非 JSON；新增 `parseSemicolonPong` 优先解析，JSON 仅作自定义服务端兜底；MOTD 去颜色码；人数/协议/版本/MOTD/模式/世界/ID 恢复正常显示。版本 0.9.64/76 → 0.9.65/77；APK `be_afk_0.9.65_fixed.apk`（74,645,756 字节，SHA-256 `7e248f19af13d1f24c00121d4bc6a5e4c3f6d909794dc6168a5f4d4a530000a5`）；源码包 0.9.65，md 同步。详见 6.33。
+
+### 9.2.37 背包资产重建与原版触屏交互（0.9.66 / versionCode 78）
+- 重建缺失的 `assets/inv/items.json` + 1639 图标（bedrock-samples v1.26.70.3 + minecraft-data 1.26.70），修复 `?` 与原始英文 ID；手势改为原版触屏（点按拿整组/点或拖放下合并互换/长按左右滑动选拆分数量/放回）；许可新增两款来源条目；版本 0.9.65/77 → 0.9.66/78；APK `be_afk_0.9.66_fixed.apk`（75,645,854 字节，SHA-256 `90132555df2e8b606b7312967a11d74470c21c6a696589c779c87f29e376e05d`）；源码包 0.9.66，md 同步。详见 6.34。
+
+### 9.2.38 背包图标全量补全（0.9.67 / versionCode 79）
+- 修复 0.9.66 遗漏的工具/食物/刷怪蛋/染料/船/告示牌/桶/唱片等别名与直连贴图解析，图标 1639 → 1972；全部 2110 个物品键均有 `tex`（127 个教育/化学/技术物品用 `_fallback.png`），界面不再 `?`；版本 0.9.66/78 → 0.9.67/79；APK `be_afk_0.9.67_fixed.apk`（75,819,920 字节，SHA-256 `b1a51bdbc1a291b48f0f92663478141f9fb0d7483b43d9b807a0a964caf86323`）；源码包与 md 同步。详见 6.35。

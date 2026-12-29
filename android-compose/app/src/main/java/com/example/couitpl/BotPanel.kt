@@ -308,7 +308,7 @@ fun AccountSettingsPage(account: AuthAccount, onBack: () -> Unit) {
                 }
                 item {
                     ListPreference(
-                        entries = ProtocolVersions.labels.map { ListPreferenceEntry(text = it) },
+                        entries = ProtocolVersions.all.map { ListPreferenceEntry(text = Strings.protocolVersionLabel(it.version, it.protocol)) },
                         selectedIndex = ProtocolVersions.indexOf(protocol),
                         onSelectedIndexChange = { protocol = ProtocolVersions.all[it].protocol },
                         title = Strings.protocolMc,
@@ -456,7 +456,7 @@ fun AccountSettingsPage(account: AuthAccount, onBack: () -> Unit) {
             // 卡片四：挂机状态 + 最近 10 行输出（仅显示，不落盘）
             val output = (snap?.log.orEmpty() + localOutput)
                 .takeLast(10)
-                .joinToString("\n")
+                .joinToString("\n") { LogLocalizer.localize(it) }
                 .ifEmpty { Strings.noOutput }
             Group {
                 item {

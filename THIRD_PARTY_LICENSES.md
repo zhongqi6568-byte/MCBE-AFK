@@ -89,6 +89,37 @@ components. Full license texts are available at the URLs provided.
 - License: Apache License 2.0
 - Copyright: LeviLauncher contributors
 
+## 13. Android Platform JSON (org.json)
+
+- Components: `org.json` (Android SDK built-in JSON API; used by the server status
+  card for parsing RakNet unconnected ping responses)
+- License: Apache License 2.0
+- Copyright: The Android Open Source Project
+- URL: https://developer.android.com/reference/org/json/package-summary
+
+## 14. Mojang bedrock-samples（物品贴图与语言文件）
+
+- Components: Minecraft Bedrock Edition sample resource pack (`bedrock-samples v1.26.70.3`):
+  item/block textures (`textures/items/*.png`, `textures/blocks/*.png`, `empty_armor_slot_*.png`),
+  all 29 `texts/*.lang` language files, `blocks.json`, `textures/item_texture.json`,
+  `textures/terrain_texture.json`; plus the updated 1.26.70 user Bedrock language pack
+  (based on `bedrock-samples` commit `8f675ac`; per language 698 item names + 1380 block
+  names, plus `messages` / `deaths` data) and the earlier 1.26.70 language pack;
+  converted to 16x16 PNG icons and
+  `assets/inv/items.json`, `assets/lang/items/*.json`, `assets/lang/messages.json`,
+  `assets/lang/ui/*.json, assets/lang/logs/*.json`.
+- License: Minecraft End User License Agreement (Mojang AB / Microsoft)
+- Copyright: (c) Mojang AB. All rights reserved.
+- URL: https://github.com/Mojang/bedrock-samples
+
+## 15. PrismarineJS minecraft-data（物品名称与数值表）
+
+- Components: `minecraft-data 1.26.70` bedrock `items.json` (`name` / `displayName` / stack size / durability),
+  used to generate `assets/inv/items.json` and Rust `item_names.rs` / `item_stats.rs`.
+- License: MIT License
+- Copyright: PrismarineJS contributors
+- URL: https://github.com/PrismarineJS/minecraft-data
+
 ## License Texts
 
 - Apache License 2.0: http://www.apache.org/licenses/LICENSE-2.0

@@ -15,7 +15,6 @@ object LogStore {
 
     private const val MAX = 300
     private const val MAX_DETAIL = 2000
-    private val stamp = SimpleDateFormat("HH:mm:ss", Locale.ROOT)
 
     private val infoLines = mutableStateOf<List<Line>>(emptyList())
     private val errorLines = mutableStateOf<List<Line>>(emptyList())
@@ -35,19 +34,22 @@ object LogStore {
 
     fun detailed(): List<Line> = detailLines.value
 
+    @Synchronized
     fun clear(alsoErrors: Boolean = true) {
         infoLines.value = emptyList()
         if (alsoErrors) errorLines.value = emptyList()
         detailLines.value = emptyList()
     }
 
+    @Synchronized
     private fun append(
         bucket: MutableState<List<Line>>,
         text: String,
         level: Char,
         max: Int = MAX,
     ) {
-        val line = Line(stamp.format(Date()), level, text)
+        val time = SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(Date())
+        val line = Line(time, level, text)
         val next = bucket.value + line
         bucket.value = if (next.size > max) next.drop(next.size - max) else next
     }

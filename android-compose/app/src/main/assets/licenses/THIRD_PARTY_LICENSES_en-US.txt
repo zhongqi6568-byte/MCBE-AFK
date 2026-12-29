@@ -1,28 +1,28 @@
 Third-Party Open Source Licenses
-================================
+===============================
 
 This application ("be-afk") includes or links against the following third-party open source software. The licenses listed below apply to the respective components. Full license texts are available at the URLs provided.
 
 1. AndroidX / Jetpack Compose
-   Components: androidx.compose.*, androidx.activity:activity-compose, androidx.core:core
+   Component: androidx.compose.*, androidx.activity:activity-compose
    License: Apache License 2.0
    Copyright: The Android Open Source Project
    URL: https://developer.android.com/jetpack/androidx
 
 2. Kotlin Standard Library and kotlinx.coroutines
-   Components: org.jetbrains.kotlin:kotlin-stdlib, org.jetbrains.kotlinx:kotlinx-coroutines-*
+   Component: org.jetbrains.kotlin:kotlin-stdlib, org.jetbrains.kotlinx:kotlinx-coroutines-*
    License: Apache License 2.0
    Copyright: JetBrains s.r.o. and Kotlin Programming Language contributors
    URL: https://kotlinlang.org/
 
 3. Compose COUI UI
-   Components: io.github.suqi8.coui.kmp:coui-ui-android, coui-preference-android, coui-blur-android
+   Component: io.github.suqi8.coui.kmp:coui-ui-android, coui-preference-android, coui-blur-android
    License: Apache License 2.0
    Copyright: 2025 compose-coui-ui contributors
    URL: https://github.com/suqi8/coui
 
 4. Backdrop and Shapes
-   Components: io.github.kyant0:backdrop, io.github.kyant0:shapes
+   Component: io.github.kyant0:backdrop, io.github.kyant0:shapes
    License: Apache License 2.0
    Copyright: Kyant0
    URL: https://github.com/Kyant0/AndroidLiquidGlass
@@ -34,7 +34,7 @@ This application ("be-afk") includes or links against the following third-party 
    URL: https://github.com/RaphiMC/MinecraftAuth
 
 6. lenni0451 commons
-   Components: net.lenni0451.commons:httpclient, net.lenni0451.commons:gson
+   Component: net.lenni0451.commons:httpclient, net.lenni0451.commons:gson
    License: MIT License
    Copyright: 2023 Lenni0451
    URL: https://github.com/lenni0451/commons
@@ -46,34 +46,54 @@ This application ("be-afk") includes or links against the following third-party 
    URL: https://github.com/google/gson
 
 8. bedrock-rs
-   Components: bedrock-rs (bedrock, raknet-tokio and related crates)
+   Component: bedrock-rs (bedrock, raknet-tokio and related crates)
    License: Apache License 2.0
    Copyright: bedrock-rs contributors
    URL: https://github.com/bedrock-crustaceans/bedrock-rs
 
-9. Rust Dependencies
-   Components: tokio, serde, serde_json, jni, uuid, reqwest, rustls, p256, p384, sha2, base64 and their transitive crates
-   Licenses: Apache License 2.0 and/or MIT License
+9. NetherNet / WebRTC Transport
+   Component: nethernet, nethernet-tokio, rtc and related rtc-* crates
+   License: Apache License 2.0 (nethernet, nethernet-tokio); MIT / Apache-2.0 (rtc)
+   Copyright: bedrock-crustaceans / nethernet contributors; WebRTC.rs contributors
+   URL: https://github.com/bedrock-crustaceans/nethernet , https://github.com/webrtc-rs/webrtc
+
+10. Rust Dependencies
+   Component: tokio, serde, serde_json, jni, uuid, reqwest, rustls, p256, p384, sha2, base64, aws-lc-rs and their transitive crates
+   License: Apache License 2.0 and/or MIT License
+   Copyright: respective contributors
    URL: https://crates.io/
 
-10. LeviLauncher (Reference)
-    Usage: Microsoft OAuth authorization-code flow approach and account storage layout reference only
-    License: Apache License 2.0
-    Copyright: LeviLauncher contributors
+11. Mozilla CA Certificate Bundle
+   Component: rust/src/cacert.pem (embedded for HTTPS certificate verification on Android)
+   License: Mozilla Public License 2.0 (MPL-2.0)
+   Copyright: Mozilla Foundation and CA certificate owners
+   URL: https://curl.se/docs/caextract.html
 
-11. NetherNet / WebRTC Transport
-    Components: nethernet, nethernet-tokio, rtc and related rtc-* crates
-    License: Apache License 2.0 (nethernet, nethernet-tokio); MIT / Apache-2.0 (rtc)
-    Copyright: bedrock-crustaceans / nethernet contributors; WebRTC.rs contributors
-    URL: https://github.com/bedrock-crustaceans/nethernet , https://github.com/webrtc-rs/webrtc
+12. LeviLauncher (Reference)
+   Component: Microsoft OAuth authorization-code flow approach and account storage layout reference only
+   License: Apache License 2.0
+   Copyright: LeviLauncher contributors
 
-12. Mozilla CA Certificate Bundle
-    Component: rust/src/cacert.pem (embedded for HTTPS certificate verification on Android)
-    License: Mozilla Public License 2.0 (MPL-2.0)
-    Copyright: Mozilla Foundation and CA certificate owners
-    URL: https://curl.se/docs/caextract.html
+13. Android Platform org.json
+   Component: Android SDK built-in org.json (used by the server status card to parse RakNet ping responses)
+   License: Apache License 2.0
+   Copyright: The Android Open Source Project
+   URL: https://developer.android.com/reference/org/json/package-summary
 
-License Texts
-- Apache License 2.0: http://www.apache.org/licenses/LICENSE-2.0
-- GNU Lesser General Public License v3.0: https://www.gnu.org/licenses/lgpl-3.0.html
-- MIT License: https://opensource.org/licenses/MIT
+14. Mojang bedrock-samples (Item Textures and Language Files)
+   Component: Minecraft Bedrock Edition sample resource pack (bedrock-samples v1.26.70.3) textures (textures/items/*.png, textures/blocks/*.png, empty_armor_slot_*.png), all 29 texts/*.lang language files, blocks.json, textures/item_texture.json, textures/terrain_texture.json; plus the updated 1.26.70 user Bedrock language pack (based on bedrock-samples commit 8f675ac; 698 items + 1380 blocks per language, with messages/deaths data) and the earlier 1.26.70 pack; converted to 16x16 PNG icons and assets/inv/items.json, assets/lang/items/*.json, assets/lang/messages.json, assets/lang/ui/*.json, assets/lang/logs/*.json.
+   License: Minecraft End User License Agreement (Mojang AB / Microsoft)
+   Copyright: (c) Mojang AB. All rights reserved.
+   URL: https://github.com/Mojang/bedrock-samples
+
+15. PrismarineJS minecraft-data (Item Names and Stats Tables)
+   Component: minecraft-data 1.26.70 bedrock items.json (name/displayName/stack size/durability), used to generate assets/inv/items.json and Rust item_names.rs / item_stats.rs.
+   License: MIT License
+   Copyright: PrismarineJS contributors
+   URL: https://github.com/PrismarineJS/minecraft-data
+
+License texts are available at the URLs above.
+
+Apache License 2.0: http://www.apache.org/licenses/LICENSE-2.0
+GNU Lesser General Public License v3.0: https://www.gnu.org/licenses/lgpl-3.0.html
+MIT License: https://opensource.org/licenses/MIT

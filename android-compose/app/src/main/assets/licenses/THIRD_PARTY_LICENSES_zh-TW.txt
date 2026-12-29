@@ -1,27 +1,15 @@
 第三方開源授權
 ================
 
-本應用程式（「be-afk」）包含或連結以下第三方開源軟體。下列授權適用於相應元件。完整11. NetherNet / WebRTC 傳輸
-   元件：nethernet、nethernet-tokio、rtc 及相關 rtc-* crate
-   授權：Apache License 2.0（nethernet、nethernet-tokio）；MIT / Apache-2.0（rtc）
-   版權：bedrock-crustaceans / nethernet 貢獻者；WebRTC.rs 貢獻者
-   網址：https://github.com/bedrock-crustaceans/nethernet , https://github.com/webrtc-rs/webrtc
-
-12. Mozilla CA 憑證包
-   元件：rust/src/cacert.pem（內嵌用於 Android HTTPS 憑證驗證）
-   授權：Mozilla Public License 2.0（MPL-2.0）
-   版權：Mozilla 基金會及 CA 憑證擁有者
-   網址：https://curl.se/docs/caextract.html
-
-授權文本可在所附網址查看。
+本應用（“be-afk”）包含或連結以下第三方開源軟體。下列授權適用於相應元件。完整授權文本可在所附網址查看。
 
 1. AndroidX / Jetpack Compose
-   元件：androidx.compose.*、androidx.activity:activity-compose、androidx.core:core
+   元件：androidx.compose.*、androidx.activity:activity-compose
    授權：Apache License 2.0
    版權：The Android Open Source Project
    網址：https://developer.android.com/jetpack/androidx
 
-2. Kotlin 標準函式庫與 kotlinx.coroutines
+2. Kotlin 標準庫與 kotlinx.coroutines
    元件：org.jetbrains.kotlin:kotlin-stdlib、org.jetbrains.kotlinx:kotlinx-coroutines-*
    授權：Apache License 2.0
    版權：JetBrains s.r.o. 及 Kotlin 程式語言貢獻者
@@ -41,7 +29,7 @@
 
 5. MinecraftAuth
    元件：com.github.RaphiMC:MinecraftAuth
-   授權：GNU Lesser General Public License v3.0（LGPL-3.0）
+   授權：GNU Lesser General Public License v3.0 (LGPL-3.0)
    版權：RaphiMC
    網址：https://github.com/RaphiMC/MinecraftAuth
 
@@ -63,17 +51,49 @@
    版權：bedrock-rs 貢獻者
    網址：https://github.com/bedrock-crustaceans/bedrock-rs
 
-9. Rust 依賴
-   元件：tokio、serde、serde_json、jni、uuid、reqwest、rustls、p256、p384、sha2、base64 及其傳遞依賴 crate
+9. NetherNet / WebRTC 傳輸
+   元件：nethernet、nethernet-tokio、rtc 及相關 rtc-* crate
+   授權：Apache License 2.0（nethernet、nethernet-tokio）；MIT / Apache-2.0（rtc）
+   版權：bedrock-crustaceans / nethernet 貢獻者；WebRTC.rs 貢獻者
+   網址：https://github.com/bedrock-crustaceans/nethernet , https://github.com/webrtc-rs/webrtc
+
+10. Rust 依賴
+   元件：tokio、serde、serde_json、jni、uuid、reqwest、rustls、p256、p384、sha2、base64、aws-lc-rs 及其傳遞依賴 crate
    授權：Apache License 2.0 和/或 MIT License
+   版權：各自貢獻者
    網址：https://crates.io/
 
-10. LeviLauncher（參考）
-    用途：僅參考 Microsoft OAuth 授權碼流程與帳號儲存配置
-    授權：Apache License 2.0
-    版權：LeviLauncher 貢獻者
+11. Mozilla CA 證書包
+   元件：rust/src/cacert.pem（內嵌用於 Android HTTPS 證書校驗）
+   授權：Mozilla Public License 2.0 (MPL-2.0)
+   版權：Mozilla 基金會及 CA 證書所有者
+   網址：https://curl.se/docs/caextract.html
 
-授權文本
-- Apache License 2.0：http://www.apache.org/licenses/LICENSE-2.0
-- GNU Lesser General Public License v3.0：https://www.gnu.org/licenses/lgpl-3.0.html
-- MIT License：https://opensource.org/licenses/MIT
+12. LeviLauncher（參考）
+   元件：僅參考 Microsoft OAuth 授權碼流程與帳號儲存配置
+   授權：Apache License 2.0
+   版權：LeviLauncher 貢獻者
+
+13. Android 平台 org.json
+   元件：Android SDK 內建 org.json（用於伺服器狀態卡片解析 RakNet Ping 回應）
+   授權：Apache License 2.0
+   版權：The Android Open Source Project
+   網址：https://developer.android.com/reference/org/json/package-summary
+
+14. Mojang bedrock-samples（物品貼圖與語言檔）
+   元件：Minecraft Bedrock Edition 範例資源包（bedrock-samples v1.26.70.3）的貼圖（textures/items/*.png、textures/blocks/*.png、empty_armor_slot_*.png）、多語言文字（texts/*.lang，29 種語言）、blocks.json、textures/item_texture.json、textures/terrain_texture.json，以及使用者提供的 1.26.70 更新版基岩版語言包（基於 bedrock-samples commit 8f675ac，每語言 698 物品 + 1380 方塊，含 items/blocks/messages/deaths 資料）與舊版 1.26.70 語言包；經轉換為 16x16 PNG 圖示並產生 assets/inv/items.json、assets/lang/items/*.json、assets/lang/messages.json、assets/lang/ui/*.json, assets/lang/logs/*.json。
+   授權：Minecraft 最終使用者授權協議（Mojang AB / Microsoft）
+   版權：(c) Mojang AB. All rights reserved.
+   網址：https://github.com/Mojang/bedrock-samples
+
+15. PrismarineJS minecraft-data（物品名稱與數值表）
+   元件：minecraft-data 1.26.70 基岩版 items.json（name/displayName/堆疊數/耐久），用於產生 assets/inv/items.json 及 Rust item_names.rs / item_stats.rs。
+   授權：MIT License
+   版權：PrismarineJS contributors
+   網址：https://github.com/PrismarineJS/minecraft-data
+
+授權文本可在所附網址查看。
+
+Apache License 2.0：http://www.apache.org/licenses/LICENSE-2.0
+GNU Lesser General Public License v3.0：https://www.gnu.org/licenses/lgpl-3.0.html
+MIT License：https://opensource.org/licenses/MIT

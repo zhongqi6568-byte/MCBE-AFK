@@ -3,6 +3,7 @@ package com.be.afk.auth
 import android.util.Base64
 import com.be.afk.FileLog
 import com.be.afk.LogStore
+import com.example.couitpl.Strings
 import com.google.gson.JsonParser
 import net.lenni0451.commons.httpclient.HttpClient
 import net.raphimc.minecraftauth.MinecraftAuth
@@ -49,7 +50,7 @@ object OnlineCredsExtractor {
      */
     fun fromSerialized(serialized: String, fallbackName: String): ExtractionResult {
         if (serialized.isBlank()) {
-            val m = "Online: 会话凭证为空（serialized 空白），回退离线"
+            val m = Strings.credsEmpty
             LogStore.error(m)
             return ExtractionResult(null, m)
         }
@@ -61,17 +62,17 @@ object OnlineCredsExtractor {
 
             val pair = auth.sessionKeyPair
                 ?: run {
-                    val m = "Online: sessionKeyPair 为空，回退离线"
+                    val m = Strings.credsNoKeyPair
                     LogStore.error(m); return ExtractionResult(null, m)
                 }
             val priv = pair.private
             if (priv !is ECPrivateKey) {
-                val m = "Online: 会话私钥类型非 ECPrivateKey（实际 ${priv?.javaClass?.name}），回退离线"
+                val m = Strings.credsKeyType(priv?.javaClass?.name)
                 LogStore.error(m); return ExtractionResult(null, m)
             }
             val scalar = priv.s
                 ?: run {
-                    val m = "Online: 私钥标量 getS() 为 null，回退离线"
+                    val m = Strings.credsNoScalar
                     LogStore.error(m); return ExtractionResult(null, m)
                 }
             val privB64 = Base64.encodeToString(padScalar(scalar.toByteArray()), Base64.NO_WRAP)
@@ -85,7 +86,7 @@ object OnlineCredsExtractor {
 
             val token = mp?.token
             if (token.isNullOrBlank()) {
-                val m = "Online: multiplayer token 为空（刷新未返回有效 token），回退离线"
+                val m = Strings.credsNoMpToken
                 LogStore.error(m); return ExtractionResult(null, m)
             }
 
@@ -95,7 +96,7 @@ object OnlineCredsExtractor {
             val mojangJwt = chain?.mojangJwt.orEmpty()
             val identityJwt = chain?.identityJwt.orEmpty()
             if (mojangJwt.isBlank() || identityJwt.isBlank()) {
-                val m = "Online: 证书链为空（mojangJwt/identityJwt 缺失），无法完成在线认证，回退离线"
+                val m = Strings.credsNoCertChain
                 LogStore.error(m); return ExtractionResult(null, m)
             }
 
@@ -103,9 +104,9 @@ object OnlineCredsExtractor {
             val name = chain?.identityDisplayName ?: fallbackName
 
             val m = if (refreshed) {
-                "Online: 登录凭证已静默刷新（xuid=$xuid, name=$name）"
+                Strings.credsRefreshed(xuid, name)
             } else {
-                "Online: 凭证有效，无需刷新（xuid=$xuid, name=$name）"
+                Strings.credsValid(xuid, name)
             }
             if (refreshed) {
                 LogStore.info(m)
@@ -124,9 +125,9 @@ object OnlineCredsExtractor {
                 raw.contains("invalid_grant", true) ||
                 raw.contains("expired", true)
             ) {
-                "Online: 登录凭证已过期且无法静默刷新，请重新登录该账号（${t.javaClass.simpleName}: ${t.message}）"
+                Strings.credsExpired("${t.javaClass.simpleName}: ${t.message}")
             } else {
-                "Online: 静默刷新/提取凭证失败：${t.javaClass.simpleName}: ${t.message}"
+                Strings.credsExtractFailed("${t.javaClass.simpleName}: ${t.message}")
             }
             LogStore.error(m)
             return ExtractionResult(null, m)

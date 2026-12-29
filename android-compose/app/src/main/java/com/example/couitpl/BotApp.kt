@@ -22,15 +22,23 @@ class BotApp : Application() {
     override fun onCreate() {
         super.onCreate()
         FileLog.init(this)
-        LangPrefs.load(this)
-        FileLog.info("App onCreate start")
         // Catch any Kotlin/Java throw that escapes the shell before the system kills us.
+        // 尽早安装，保证语言加载/初始化阶段崩溃也能留下堆栈。
         val prevHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, err ->
             FileLog.error("Uncaught ${err.javaClass.name}: ${err.message}")
             err.stackTrace.take(30).forEach { FileLog.error("  $it") }
             prevHandler?.uncaughtException(thread, err)
         }
+        runCatching { LangPrefs.load(this) }.onFailure {
+            FileLog.error("LangPrefs.load failed: ${it.javaClass.name}: ${it.message}")
+            it.stackTrace.take(20).forEach { f -> FileLog.error("  $f") }
+        }
+        runCatching { MessageTranslator.init(this) }.onFailure {
+            FileLog.error("MessageTranslator.init failed: ${it.javaClass.name}: ${it.message}")
+            it.stackTrace.take(20).forEach { f -> FileLog.error("  $f") }
+        }
+        FileLog.info("App onCreate start")
         // Bring up the Rust core: point it at the app dir, build the tokio runtime.
         // Account persistence / re-login live in the Kotlin MinecraftAuth store; the
         // old Rust reqwest login/restore chain is dead code and must not run here
@@ -44,12 +52,12 @@ class BotApp : Application() {
             NativeBridge.init()
             FileLog.info("Rust core initialized")
             Log.i(TAG, "Rust core initialized")
-            LogStore.info("内核已初始化")
+            LogStore.info(Strings.kernelInitialized)
         } catch (t: Throwable) {
             FileLog.error("core init failed: ${t.javaClass.simpleName}: ${t.message}")
             t.stackTrace.take(20).forEach { FileLog.error("  $it") }
             Log.e(TAG, "core init failed: ${t.javaClass.simpleName}: ${t.message}", t)
-            LogStore.error("内核初始化失败：${t.javaClass.simpleName}: ${t.message ?: ""}")
+            LogStore.error(Strings.kernelInitFailed("${t.javaClass.simpleName}: ${t.message ?: ""}"))
         }
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             private var started = 0

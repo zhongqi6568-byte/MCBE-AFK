@@ -1,36 +1,84 @@
 package com.example.couitpl
 
 import android.content.Context
+import android.os.Looper
 import androidx.compose.runtime.mutableStateOf
 import java.util.Locale
 
 /**
- * 应用语言：语言代号直接用标准 Locale 代号，第一次进入跟随系统默认语言。
- * 展示名称按需求固定为：简体中文大陆 / 繁體中文台灣 / 繁體中文香港 / English (US)。
+ * 应用语言：支持基岩版语言包中的 29 种语言（另保留繁體中文香港）。
+ * code 保持 BCP-47（如 zh-CN），pack 为语言资源文件名（如 zh_CN）。
  */
-enum class AppLang(val code: String, val displayName: String) {
-    ZhCn("zh-CN", "简体中文中国大陆"),
-    ZhTw("zh-TW", "繁體中文中國台灣"),
-    ZhHk("zh-HK", "繁體中文中國香港"),
-    EnUs("en-US", "English (US)");
+enum class AppLang(val code: String, val pack: String, val displayName: String) {
+    ZhCn("zh-CN", "zh_CN", "简体中文中国大陆"),
+    ZhTw("zh-TW", "zh_TW", "繁體中文中國台灣"),
+    ZhHk("zh-HK", "zh_TW", "繁體中文中國香港"),
+    EnUs("en-US", "en_US", "English (US)"),
+    EnGb("en-GB", "en_GB", "English (United Kingdom)"),
+    DeDe("de-DE", "de_DE", "Deutsch (Deutschland)"),
+    EsEs("es-ES", "es_ES", "Español (España)"),
+    EsMx("es-MX", "es_MX", "Español (México)"),
+    FrFr("fr-FR", "fr_FR", "Français (France)"),
+    FrCa("fr-CA", "fr_CA", "Français (Canada)"),
+    ItIt("it-IT", "it_IT", "Italiano (Italia)"),
+    JaJp("ja-JP", "ja_JP", "日本語 (日本)"),
+    KoKr("ko-KR", "ko_KR", "한국어 (대한민국)"),
+    PtBr("pt-BR", "pt_BR", "Português (Brasil)"),
+    PtPt("pt-PT", "pt_PT", "Português (Portugal)"),
+    RuRu("ru-RU", "ru_RU", "Русский (Россия)"),
+    NlNl("nl-NL", "nl_NL", "Nederlands (Nederland)"),
+    BgBg("bg-BG", "bg_BG", "Български (България)"),
+    CsCz("cs-CZ", "cs_CZ", "Čeština (Česko)"),
+    DaDk("da-DK", "da_DK", "Dansk (Danmark)"),
+    ElGr("el-GR", "el_GR", "Ελληνικά (Ελλάδα)"),
+    FiFi("fi-FI", "fi_FI", "Suomi (Suomi)"),
+    HuHu("hu-HU", "hu_HU", "Magyar (Magyarország)"),
+    IdId("id-ID", "id_ID", "Indonesia (Indonesia)"),
+    NbNo("nb-NO", "nb_NO", "Norsk bokmål (Norge)"),
+    PlPl("pl-PL", "pl_PL", "Polski (Polska)"),
+    SkSk("sk-SK", "sk_SK", "Slovenčina (Slovensko)"),
+    SvSe("sv-SE", "sv_SE", "Svenska (Sverige)"),
+    TrTr("tr-TR", "tr_TR", "Türkçe (Türkiye)"),
+    UkUa("uk-UA", "uk_UA", "Українська (Україна)");
+
+    /** 第三方许可文件只有四语言；其余语言回退英文许可。 */
+    val licenseCode: String
+        get() = when (this) {
+            ZhCn -> "zh-CN"
+            ZhTw -> "zh-TW"
+            ZhHk -> "zh-HK"
+            else -> "en-US"
+        }
+
+    /** 是否使用简体/繁体中文界面（决定日志与物品的回退行为）。 */
+    val isChinese: Boolean get() = this == ZhCn || this == ZhTw || this == ZhHk
 
     companion object {
-        fun fromCode(code: String?): AppLang? =
-            entries.firstOrNull { it.code.equals(code, ignoreCase = true) }
+        fun fromCode(code: String?): AppLang? {
+            if (code.isNullOrBlank()) return null
+            val norm = code.trim().replace('_', '-')
+            return entries.firstOrNull { it.code.equals(norm, ignoreCase = true) }
+                ?: entries.firstOrNull { it.code.equals(code.trim(), ignoreCase = true) }
+        }
 
-        /** 按系统 Locale 选择默认语言；不支持的语言回退英文。 */
+        /** 按系统 Locale 选择默认语言；找不到对应语言时回退英文（美式）。 */
         fun systemDefault(locale: Locale = Locale.getDefault()): AppLang {
             val lang = locale.language.lowercase(Locale.ROOT)
             val country = locale.country.uppercase(Locale.ROOT)
-            return when (lang) {
-                "zh" -> when (country) {
-                    "TW" -> ZhTw
-                    "HK", "MO" -> ZhHk
-                    else -> ZhCn
+            val tag = if (country.isNotEmpty()) "$lang-$country" else lang
+            entries.firstOrNull { it.code.equals(tag, ignoreCase = true) }?.let { return it }
+            val byLang = entries.filter { it.code.substringBefore('-').equals(lang, ignoreCase = true) }
+            if (byLang.isNotEmpty()) {
+                return when (lang) {
+                    "zh" -> when (country) {
+                        "TW" -> ZhTw
+                        "HK", "MO" -> ZhHk
+                        else -> ZhCn
+                    }
+                    else -> byLang.first()
                 }
-                "en" -> EnUs
-                else -> EnUs
             }
+            return EnUs
         }
     }
 }
@@ -41,16 +89,31 @@ object LangPrefs {
 
     val lang = mutableStateOf(AppLang.ZhCn)
 
+    /** 非主线程读取用（避免服务/后台协程直接读 Compose 状态）。 */
+    @Volatile
+    private var currentValue: AppLang = AppLang.ZhCn
+
     private fun sp(ctx: Context) = ctx.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+
+    private fun onMainThread(): Boolean = runCatching {
+        Looper.myLooper() == Looper.getMainLooper()
+    }.getOrDefault(true)
+
+    /** 界面组合在主线程读取 Compose 状态（保持重组观察），后台线程读普通快照。 */
+    fun current(): AppLang = if (onMainThread()) lang.value else currentValue
 
     /** 读取已保存语言；第一次进入（没有保存过）使用系统默认语言。 */
     fun load(ctx: Context) {
+        ExtraUi.init(ctx)
         val code = sp(ctx).getString(KEY, null)
-        lang.value = AppLang.fromCode(code) ?: AppLang.systemDefault()
+        val value = AppLang.fromCode(code) ?: AppLang.systemDefault()
+        currentValue = value
+        lang.value = value
     }
 
     fun set(ctx: Context, value: AppLang) {
         sp(ctx).edit().putString(KEY, value.code).apply()
+        currentValue = value
         lang.value = value
     }
 }
@@ -58,11 +121,12 @@ object LangPrefs {
 /** 界面文案表：zh-CN / zh-TW / zh-HK / en-US 四套。 */
 object Strings {
     private fun p(cn: String, tw: String, hk: String, en: String): String =
-        when (LangPrefs.lang.value) {
+        when (val lang = LangPrefs.current()) {
             AppLang.ZhCn -> cn
             AppLang.ZhTw -> tw
             AppLang.ZhHk -> hk
-            AppLang.EnUs -> en
+            AppLang.EnUs, AppLang.EnGb -> en
+            else -> ExtraUi.lookup(lang.pack, en) ?: en
         }
 
     private fun pick(cn: String, tw: String, hk: String, en: String): String = p(cn, tw, hk, en)
@@ -79,6 +143,50 @@ object Strings {
     val gotIt get() = pick("知道了", "知道了", "知道了", "Got it")
     val status get() = pick("状态", "狀態", "狀態", "Status")
     val back get() = pick("返回", "返回", "返回", "Back")
+
+    /* ---------------- 信息页：服务器状态 ---------------- */
+    val addServerInfo get() = pick("增加服务器信息", "增加伺服器資訊", "增加伺服器資訊", "Add Server")
+    val serverDialogTitle get() = pick("服务器", "伺服器", "伺服器", "Server")
+    val serverDialogPlaceholder get() = pick(
+        "格式为192.168.0.1:19132", "格式為192.168.0.1:19132", "格式為192.168.0.1:19132",
+        "Format: 192.168.0.1:19132",
+    )
+    val serverAddressInvalid get() = pick(
+        "格式错误，请使用 192.168.0.1:19132 格式",
+        "格式錯誤，請使用 192.168.0.1:19132 格式",
+        "格式錯誤，請使用 192.168.0.1:19132 格式",
+        "Invalid format, use 192.168.0.1:19132",
+    )
+    val serverQuerying get() = pick("查询中…", "查詢中…", "查詢中…", "Querying…")
+    val serverOnline get() = pick("在线", "線上", "線上", "Online")
+    val serverOffline get() = pick("离线", "離線", "離線", "Offline")
+    val serverNoDetails get() = pick(
+        "响应无详细信息", "回應無詳細資訊", "回應無詳細資訊", "No details in response",
+    )
+    fun serverOnlineWithPlayers(online: Int, max: Int) =
+        pick("在线 $online/$max", "線上 $online/$max", "線上 $online/$max", "Online $online/$max")
+    fun serverInfoMotd(s: String) =
+        pick("MOTD：$s", "MOTD：$s", "MOTD：$s", "MOTD: $s")
+    fun serverInfoVersion(ver: String, protocol: Int?) =
+        if (protocol != null) pick("版本：$ver（协议 $protocol）", "版本：$ver（協定 $protocol）", "版本：$ver（協定 $protocol）", "Version: $ver (protocol $protocol)")
+        else pick("版本：$ver", "版本：$ver", "版本：$ver", "Version: $ver")
+    fun serverInfoPlayers(online: Int?, max: Int?) =
+        pick(
+            "玩家：${online ?: "?"}/${max ?: "?"}", "玩家：${online ?: "?"}/${max ?: "?"}",
+            "玩家：${online ?: "?"}/${max ?: "?"}", "Players: ${online ?: "?"}/${max ?: "?"}",
+        )
+    val deleteServerTitle get() = pick("删除此服务器信息？", "刪除此伺服器資訊？", "刪除此伺服器資訊？", "Delete this server?")
+    val delete get() = pick("删除", "刪除", "刪除", "Delete")
+    fun serverInfoGamemode(s: String) =
+        pick("模式：$s", "模式：$s", "模式：$s", "Gamemode: $s")
+    fun serverInfoEdition(s: String) =
+        pick("类型：$s", "類型：$s", "類型：$s", "Edition: $s")
+    fun serverInfoWorld(s: String) =
+        pick("世界：$s", "世界：$s", "世界：$s", "World: $s")
+    fun serverInfoServerId(s: String) =
+        pick("服务器ID：$s", "伺服器ID：$s", "伺服器ID：$s", "Server ID: $s")
+    fun serverInfoLatency(ms: Long) =
+        pick("延迟：${ms}ms", "延遲：${ms}ms", "延遲：${ms}ms", "Latency: ${ms}ms")
 
     /* ---------------- 首次启动须知 ---------------- */
     val statementTitle get() = pick("使用须知", "使用須知", "使用須知", "Notice Before Use")
@@ -428,10 +536,10 @@ object Strings {
         "Selected: $name ×$count. Tap another slot to swap or move; tap again to deselect.",
     )
     val inventoryGestureHint get() = pick(
-        "点按物品选中，再点其他格子：有物品则互换位置，空格则移动；长按可堆叠物品拆出一半，滑动到目标格松手移动。",
-        "點按物品選中，再點其他格子：有物品則互換位置，空格則移動；長按可堆疊物品拆出一半，滑動到目標格鬆手移動。",
-        "點按物品選中，再點其他格子：有物品則互換位置，空格則移動；長按可堆疊物品拆出一半，滑動到目標格鬆手移動。",
-        "Tap an item to select it, then tap another slot to swap or move; long-press a stack to split half, then drag to a target slot.",
+        "点按物品拿起整组，再点目标格放下/合并/互换；长按物品左右滑动选择拆分数量，松手后再点目标格放下；手持物品时可直接点或拖到格子。",
+        "點按物品拿起整組，再點目標格放下/合併/互換；長按物品左右滑動選擇拆分數量，鬆手後再點目標格放下；手持物品時可直接點或拖到格子。",
+        "點按物品拿起整組，再點目標格放下/合併/互換；長按物品左右滑動選擇拆分數量，鬆手後再點目標格放下；手持物品時可直接點或拖到格子。",
+        "Tap a slot to pick up the stack, then tap a target slot to place, merge, or swap. Long-press a stack and slide left/right to choose a split amount, release, then tap a target slot. While holding an item you can tap or drag it onto a slot.",
     )
     val inventoryEmptyHint get() = pick(
         "背包暂无物品（服务端同步后显示）",
@@ -482,5 +590,147 @@ object Strings {
         "心跳 $ticks · 間隔 ${interval}ms",
         "心跳 $ticks · 間隔 ${interval}ms",
         "Heartbeat $ticks · Interval ${interval}ms",
+    )
+
+    /* ---------------- 0.9.68 多语言补充：内核 / 登录 / 凭证日志 ---------------- */
+    val kernelInitialized get() = pick("内核已初始化", "內核已初始化", "內核已初始化", "Core initialized")
+    fun kernelInitFailed(detail: String) = pick(
+        "内核初始化失败：$detail", "內核初始化失敗：$detail", "內核初始化失敗：$detail",
+        "Core initialization failed: $detail",
+    )
+    val logLoginOpening get() = pick(
+        "正在打开微软授权页面…", "正在開啟微軟授權頁面…", "正在開啟微軟授權頁面…",
+        "Opening Microsoft authorization page…",
+    )
+    val loginAuthStateFailed get() = pick(
+        "授权状态校验失败，请重新登录", "授權狀態校驗失敗，請重新登入", "授權狀態校驗失敗，請重新登入",
+        "Authorization state verification failed. Please sign in again.",
+    )
+    val loginNoCode get() = pick(
+        "微软未返回授权码，请重新登录", "微軟未回傳授權碼，請重新登入", "微軟未回傳授權碼，請重新登入",
+        "Microsoft did not return an authorization code. Please sign in again.",
+    )
+    val logLoginExchangingMsa get() = pick(
+        "授权完成，正在换取微软账号…", "授權完成，正在換取微軟帳號…", "授權完成，正在換取微軟帳號…",
+        "Authorization complete; exchanging for Microsoft account…",
+    )
+    val logLoginExchangingGame get() = pick(
+        "正在换取游戏身份…", "正在換取遊戲身分…", "正在換取遊戲身分…",
+        "Exchanging for game identity…",
+    )
+    val loginDefaultName get() = pick("未命名账号", "未命名帳號", "未命名帳號", "Unnamed account")
+    val loginNoAccountId get() = pick(
+        "微软未返回账号标识", "微軟未回傳帳號識別碼", "微軟未回傳帳號識別碼",
+        "Microsoft did not return an account identifier",
+    )
+    fun loginAccountSaved(name: String) = pick(
+        "账号已保存：$name", "帳號已儲存：$name", "帳號已儲存：$name", "Account saved: $name",
+    )
+    val loginCancelled get() = pick("已取消登录", "已取消登入", "已取消登入", "Sign-in cancelled")
+    val loginErrNetwork get() = pick(
+        "无法连接微软服务器，请检查网络", "無法連線微軟伺服器，請檢查網路", "無法連線微軟伺服器，請檢查網路",
+        "Cannot connect to Microsoft servers. Check your network.",
+    )
+    val loginErrTimeout get() = pick(
+        "连接超时，请检查网络后重试", "連線逾時，請檢查網路後重試", "連線逾時，請檢查網路後重試",
+        "Connection timed out. Check your network and try again.",
+    )
+    val loginErrSsl get() = pick(
+        "与微软的安全连接建立失败", "與微軟的安全連線建立失敗", "與微軟的安全連線建立失敗",
+        "Failed to establish a secure connection with Microsoft",
+    )
+    val loginErrSessionExpired get() = pick(
+        "登录会话已过期，请重新登录", "登入工作階段已過期，請重新登入", "登入工作階段已過期，請重新登入",
+        "Sign-in session expired. Please sign in again.",
+    )
+    val loginErrDenied get() = pick(
+        "登录被拒绝", "登入被拒絕", "登入被拒絕", "Sign-in was denied",
+    )
+    val loginErrMicrosoft get() = pick(
+        "微软登录失败", "微軟登入失敗", "微軟登入失敗", "Microsoft sign-in failed",
+    )
+    val loginErrRetry get() = pick(
+        "登录失败，请重试", "登入失敗，請重試", "登入失敗，請重試", "Sign-in failed. Please try again.",
+    )
+
+    /* ---------------- 0.9.68 在线凭证日志 ---------------- */
+    val credsEmpty get() = pick(
+        "Online: 会话凭证为空（serialized 空白），回退离线",
+        "Online: 工作階段憑證為空（serialized 空白），回退離線",
+        "Online: 工作階段憑證為空（serialized 空白），回退離線",
+        "Online: session credentials are empty (blank serialized), falling back to offline",
+    )
+    val credsNoKeyPair get() = pick(
+        "Online: sessionKeyPair 为空，回退离线",
+        "Online: sessionKeyPair 為空，回退離線",
+        "Online: sessionKeyPair 為空，回退離線",
+        "Online: sessionKeyPair is empty, falling back to offline",
+    )
+    fun credsKeyType(type: String?) = pick(
+        "Online: 会话私钥类型非 ECPrivateKey（实际 $type），回退离线",
+        "Online: 工作階段私鑰類型非 ECPrivateKey（實際 $type），回退離線",
+        "Online: 工作階段私鑰類型非 ECPrivateKey（實際 $type），回退離線",
+        "Online: session private key is not ECPrivateKey (actual $type), falling back to offline",
+    )
+    val credsNoScalar get() = pick(
+        "Online: 私钥标量 getS() 为 null，回退离线",
+        "Online: 私鑰純量 getS() 為 null，回退離線",
+        "Online: 私鑰純量 getS() 為 null，回退離線",
+        "Online: private key scalar getS() is null, falling back to offline",
+    )
+    val credsNoMpToken get() = pick(
+        "Online: multiplayer token 为空（刷新未返回有效 token），回退离线",
+        "Online: multiplayer token 為空（重新整理未回傳有效 token），回退離線",
+        "Online: multiplayer token 為空（重新整理未回傳有效 token），回退離線",
+        "Online: multiplayer token is empty (refresh returned no valid token), falling back to offline",
+    )
+    val credsNoCertChain get() = pick(
+        "Online: 证书链为空（mojangJwt/identityJwt 缺失），无法完成在线认证，回退离线",
+        "Online: 憑證鏈為空（mojangJwt/identityJwt 缺失），無法完成線上認證，回退離線",
+        "Online: 憑證鏈為空（mojangJwt/identityJwt 缺失），無法完成線上認證，回退離線",
+        "Online: certificate chain is empty (mojangJwt/identityJwt missing); online auth cannot complete, falling back to offline",
+    )
+    fun credsRefreshed(xuid: String, name: String) = pick(
+        "Online: 登录凭证已静默刷新（xuid=$xuid, name=$name）",
+        "Online: 登入憑證已靜默重新整理（xuid=$xuid, name=$name）",
+        "Online: 登入憑證已靜默重新整理（xuid=$xuid, name=$name）",
+        "Online: credentials silently refreshed (xuid=$xuid, name=$name)",
+    )
+    fun credsValid(xuid: String, name: String) = pick(
+        "Online: 凭证有效，无需刷新（xuid=$xuid, name=$name）",
+        "Online: 憑證有效，無需重新整理（xuid=$xuid, name=$name）",
+        "Online: 憑證有效，無需重新整理（xuid=$xuid, name=$name）",
+        "Online: credentials valid, no refresh needed (xuid=$xuid, name=$name)",
+    )
+    fun credsExpired(detail: String) = pick(
+        "Online: 登录凭证已过期且无法静默刷新，请重新登录该账号（$detail）",
+        "Online: 登入憑證已過期且無法靜默重新整理，請重新登入該帳號（$detail）",
+        "Online: 登入憑證已過期且無法靜默重新整理，請重新登入該帳號（$detail）",
+        "Online: credentials expired and silent refresh failed; please sign in to this account again ($detail)",
+    )
+    fun credsExtractFailed(detail: String) = pick(
+        "Online: 静默刷新/提取凭证失败：$detail",
+        "Online: 靜默重新整理/提取憑證失敗：$detail",
+        "Online: 靜默重新整理/提取憑證失敗：$detail",
+        "Online: silent refresh/extract credentials failed: $detail",
+    )
+    fun credsRefreshException(detail: String) = pick(
+        "Online: 刷新登录凭证异常：$detail",
+        "Online: 重新整理登入憑證異常：$detail",
+        "Online: 重新整理登入憑證異常：$detail",
+        "Online: refresh credentials error: $detail",
+    )
+    fun protocolVersionLabel(version: String, protocol: Int) = pick(
+        "$version（协议 $protocol）", "$version（協定 $protocol）", "$version（協定 $protocol）",
+        "$version (protocol $protocol)",
+    )
+    val chatDirectoryPathHint get() = pick(
+        "/sdcard/BotsFile/ChatMessages/账号名字",
+        "/sdcard/BotsFile/ChatMessages/帳號名字",
+        "/sdcard/BotsFile/ChatMessages/帳號名字",
+        "/sdcard/BotsFile/ChatMessages/<account name>",
+    )
+    fun unknownPlayer(id: String) = pick(
+        "未知玩家($id)", "未知玩家($id)", "未知玩家($id)", "Unknown player ($id)",
     )
 }

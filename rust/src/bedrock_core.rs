@@ -933,7 +933,24 @@ async fn run(
                     Cmd::Chat { value } => {
                         let line = value.replace(['\r', '\n'], " ").trim().to_string();
                         if !line.is_empty() {
-                            send(&mut conn, name, make_chat_packet(&line)).await?;
+                            // 以 / 开头按客户端指令处理：发 CommandRequestPacket，
+                            // 否则服务端只当成普通聊天文本显示。
+                            if line.starts_with('/') {
+                                send(&mut conn, name, make_command_packet(&line, runtime_id as i64)).await?;
+                            } else {
+                                send(&mut conn, name, make_chat_packet(&line)).await?;
+                            }
+                        }
+                    }
+                    Cmd::Command { value } => {
+                        let line = value.replace(['\r', '\n'], " ").trim().to_string();
+                        if !line.is_empty() {
+                            let command = if line.starts_with('/') {
+                                line
+                            } else {
+                                format!("/{line}")
+                            };
+                            send(&mut conn, name, make_command_packet(&command, runtime_id as i64)).await?;
                         }
                     }
                     cmd @ (Cmd::InvTake { .. }

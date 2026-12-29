@@ -577,6 +577,23 @@ macro_rules! version_mod {
                     filtered_message: None,
                 }))
             }
+            /// 构造客户端执行 / 指令用的 CommandRequestPacket（服务端才能识别为指令）。
+            fn make_command_packet(command: &str, player_unique_id: i64) -> P {
+                use bedrock::protocol::v898::enums::CommandOriginType;
+                use bedrock::protocol::v898::packets::CommandRequestPacket;
+                use bedrock::protocol::v898::types::CommandOriginData;
+                P::CommandRequestPacket(Box::new(CommandRequestPacket::<P> {
+                    command: command.to_string(),
+                    command_origin: CommandOriginData::<P> {
+                        command_type: CommandOriginType::Player,
+                        command_uuid: uuid::Uuid::new_v4(),
+                        request_id: String::new(),
+                        player_id: player_unique_id,
+                    },
+                    internal: false,
+                    version: String::new(),
+                }))
+            }
             /// 解析 PlayerListPacket：返回 (actor unique id, 真实名字, uuid) 与待移除 uuid。
             fn player_list_ops(pk: &P) -> (Vec<(i64, String, String)>, Vec<String>) {
                 type E = bedrock::protocol::$pl_ver::packets::PlayerListEntry<P>;
@@ -714,6 +731,23 @@ macro_rules! version_mod_old {
                     sender_xuid: String::new(),
                     platform_id: String::new(),
                     filtered_message: None,
+                }))
+            }
+            /// 构造客户端执行 / 指令用的 CommandRequestPacket（服务端才能识别为指令）。
+            fn make_command_packet(command: &str, player_unique_id: i64) -> P {
+                use bedrock::protocol::v898::enums::CommandOriginType;
+                use bedrock::protocol::v898::packets::CommandRequestPacket;
+                use bedrock::protocol::v898::types::CommandOriginData;
+                P::CommandRequestPacket(Box::new(CommandRequestPacket::<P> {
+                    command: command.to_string(),
+                    command_origin: CommandOriginData::<P> {
+                        command_type: CommandOriginType::Player,
+                        command_uuid: uuid::Uuid::new_v4(),
+                        request_id: String::new(),
+                        player_id: player_unique_id,
+                    },
+                    internal: false,
+                    version: String::new(),
                 }))
             }
             /// v800 PlayerListPacket 本身是 Add/Remove 枚举。

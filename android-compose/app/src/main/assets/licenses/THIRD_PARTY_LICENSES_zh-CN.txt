@@ -1,22 +1,10 @@
 第三方开源许可
 ================
 
-本应用（“be-afk”）包含或链接以下第三方开源软件。下列许可证适用于相应组件。完整11. NetherNet / WebRTC 传输
-   组件：nethernet、nethernet-tokio、rtc 及相关 rtc-* crate
-   许可证：Apache License 2.0（nethernet、nethernet-tokio）；MIT / Apache-2.0（rtc）
-   版权：bedrock-crustaceans / nethernet 贡献者；WebRTC.rs 贡献者
-   网址：https://github.com/bedrock-crustaceans/nethernet , https://github.com/webrtc-rs/webrtc
-
-12. Mozilla CA 证书包
-   组件：rust/src/cacert.pem（内嵌用于 Android HTTPS 证书校验）
-   许可证：Mozilla Public License 2.0（MPL-2.0）
-   版权：Mozilla 基金会及 CA 证书所有者
-   网址：https://curl.se/docs/caextract.html
-
-许可证文本可在所附网址查看。
+本应用（“be-afk”）包含或链接以下第三方开源软件。下列许可证适用于相应组件。完整许可证文本可在所附网址查看。
 
 1. AndroidX / Jetpack Compose
-   组件：androidx.compose.*、androidx.activity:activity-compose、androidx.core:core
+   组件：androidx.compose.*、androidx.activity:activity-compose
    许可证：Apache License 2.0
    版权：The Android Open Source Project
    网址：https://developer.android.com/jetpack/androidx
@@ -41,7 +29,7 @@
 
 5. MinecraftAuth
    组件：com.github.RaphiMC:MinecraftAuth
-   许可证：GNU Lesser General Public License v3.0（LGPL-3.0）
+   许可证：GNU Lesser General Public License v3.0 (LGPL-3.0)
    版权：RaphiMC
    网址：https://github.com/RaphiMC/MinecraftAuth
 
@@ -63,17 +51,49 @@
    版权：bedrock-rs 贡献者
    网址：https://github.com/bedrock-crustaceans/bedrock-rs
 
-9. Rust 依赖
-   组件：tokio、serde、serde_json、jni、uuid、reqwest、rustls、p256、p384、sha2、base64 及其传递依赖 crate
+9. NetherNet / WebRTC 传输
+   组件：nethernet、nethernet-tokio、rtc 及相关 rtc-* crate
+   许可证：Apache License 2.0（nethernet、nethernet-tokio）；MIT / Apache-2.0（rtc）
+   版权：bedrock-crustaceans / nethernet 贡献者；WebRTC.rs 贡献者
+   网址：https://github.com/bedrock-crustaceans/nethernet , https://github.com/webrtc-rs/webrtc
+
+10. Rust 依赖
+   组件：tokio、serde、serde_json、jni、uuid、reqwest、rustls、p256、p384、sha2、base64、aws-lc-rs 及其传递依赖 crate
    许可证：Apache License 2.0 和/或 MIT License
+   版权：各自贡献者
    网址：https://crates.io/
 
-10. LeviLauncher（参考）
-    用途：仅参考 Microsoft OAuth 授权码流程与账号存储布局
-    许可证：Apache License 2.0
-    版权：LeviLauncher 贡献者
+11. Mozilla CA 证书包
+   组件：rust/src/cacert.pem（内嵌用于 Android HTTPS 证书校验）
+   许可证：Mozilla Public License 2.0 (MPL-2.0)
+   版权：Mozilla 基金会及 CA 证书所有者
+   网址：https://curl.se/docs/caextract.html
 
-许可证文本
-- Apache License 2.0：http://www.apache.org/licenses/LICENSE-2.0
-- GNU Lesser General Public License v3.0：https://www.gnu.org/licenses/lgpl-3.0.html
-- MIT License：https://opensource.org/licenses/MIT
+12. LeviLauncher（参考）
+   组件：仅参考 Microsoft OAuth 授权码流程与账号存储布局
+   许可证：Apache License 2.0
+   版权：LeviLauncher 贡献者
+
+13. Android 平台 org.json
+   组件：Android SDK 内置 org.json（用于服务器状态卡片解析 RakNet Ping 响应）
+   许可证：Apache License 2.0
+   版权：The Android Open Source Project
+   网址：https://developer.android.com/reference/org/json/package-summary
+
+14. Mojang bedrock-samples（物品贴图与语言文件）
+   组件：Minecraft Bedrock Edition 示例资源包（bedrock-samples v1.26.70.3）的贴图（textures/items/*.png、textures/blocks/*.png、empty_armor_slot_*.png）、多语言文本（texts/*.lang，29 种语言）、blocks.json、textures/item_texture.json、textures/terrain_texture.json，以及用户提供的 1.26.70 更新版基岩版语言包（基于 bedrock-samples commit 8f675ac，每语言 698 物品 + 1380 方块，含 items/blocks/messages/deaths 数据）与旧版 1.26.70 语言包；经转换为 16x16 PNG 图标并生成 assets/inv/items.json、assets/lang/items/*.json、assets/lang/messages.json、assets/lang/ui/*.json, assets/lang/logs/*.json。
+   许可证：Minecraft 最终用户许可协议（Mojang AB / Microsoft）
+   版权：(c) Mojang AB. All rights reserved.
+   网址：https://github.com/Mojang/bedrock-samples
+
+15. PrismarineJS minecraft-data（物品名称与数值表）
+   组件：minecraft-data 1.26.70 基岩版 items.json（name/displayName/堆叠数/耐久），用于生成 assets/inv/items.json 及 Rust item_names.rs / item_stats.rs。
+   许可证：MIT License
+   版权：PrismarineJS contributors
+   网址：https://github.com/PrismarineJS/minecraft-data
+
+许可证文本可在所附网址查看。
+
+Apache License 2.0：http://www.apache.org/licenses/LICENSE-2.0
+GNU Lesser General Public License v3.0：https://www.gnu.org/licenses/lgpl-3.0.html
+MIT License：https://opensource.org/licenses/MIT

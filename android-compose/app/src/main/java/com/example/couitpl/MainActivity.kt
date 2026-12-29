@@ -115,6 +115,7 @@ import com.be.afk.NativeBridge
 import com.be.afk.auth.AuthManager
 import com.be.afk.auth.LoginState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop as kyantLayerBackdrop
@@ -137,6 +138,7 @@ import io.github.suqi8.coui.kmp.basic.InputViewDefaults
 import io.github.suqi8.coui.kmp.basic.ListPopupColumn
 import io.github.suqi8.coui.kmp.basic.NavigationBar
 import io.github.suqi8.coui.kmp.basic.NavigationBarItem
+import io.github.suqi8.coui.kmp.overlay.OverlayInputDialog
 import io.github.suqi8.coui.kmp.basic.PopupPositionProvider
 import io.github.suqi8.coui.kmp.basic.Scaffold
 import io.github.suqi8.coui.kmp.basic.SegmentButton
@@ -430,6 +432,7 @@ class MainActivity : ComponentActivity() {
         UiPrefs.loadStatement(this)
         BgPrefs.load(this)
         LangPrefs.load(this)
+        ServerStore.load(this)
         // 第一次启动弹出 COUI 原生 OverlayDialog 使用须知，同意后再去申请存储权限；
         // 已经同意过的老用户保持原有逻辑：启动时检查权限，未授权则跳设置页。
         if (UiPrefs.statementAccepted.value) {
@@ -844,6 +847,10 @@ private fun App(
     var detailOn by rememberSaveable { mutableStateOf(false) }
     var askDetail by remember { mutableStateOf(false) }
     var askLogHelp by remember { mutableStateOf(false) }
+    var addServerDialog by remember { mutableStateOf(false) }
+    var addServerValue by remember { mutableStateOf("") }
+    var addServerError by remember { mutableStateOf(false) }
+    var deleteServerTarget by remember { mutableStateOf<String?>(null) }
     var logTab by rememberSaveable { mutableIntStateOf(0) }
     var infoTab by rememberSaveable { mutableIntStateOf(0) }
     var infoMenuOpen by remember { mutableStateOf(false) }
@@ -1091,7 +1098,17 @@ private fun App(
                     ) {
                         Spacer(Modifier.height(pad.calculateTopPadding() + 6.dp))
                         when (index) {
-                            0 -> InfoPage(curVer, infoTab, active = selected == 0)
+                            0 -> InfoPage(
+                                curVer = curVer,
+                                infoTab = infoTab,
+                                active = selected == 0,
+                                onAddServer = {
+                                    addServerValue = ""
+                                    addServerError = false
+                                    addServerDialog = true
+                                },
+                                onDeleteServer = { deleteServerTarget = it },
+                            )
                             1 -> HomePage(
                                 accountId = homeAccountId,
                                 onOpenAccount = { homeAccountId = it },
@@ -1273,6 +1290,70 @@ private fun App(
                 }
             }
 
+            // 信息页「增加服务器信息」输入弹窗（COUI 原生 OverlayInputDialog）
+            OverlayInputDialog(
+                show = addServerDialog,
+                title = Strings.serverDialogTitle,
+                value = addServerValue,
+                onValueChange = {
+                    addServerValue = it
+                    addServerError = false
+                },
+                label = Strings.serverDialogPlaceholder,
+                summary = if (addServerError) Strings.serverAddressInvalid else null,
+                summaryColor = Bad,
+                negative = DialogButtonBarAction(
+                    text = Strings.cancel,
+                    onClick = {
+                        addServerDialog = false
+                        addServerError = false
+                    },
+                ),
+                positive = DialogButtonBarAction(
+                    text = Strings.confirm,
+                    recommended = true,
+                    onClick = {
+                        val addr = ServerStore.normalize(addServerValue)
+                        if (addr == null) {
+                            addServerError = true
+                        } else {
+                            ServerStore.add(ctx, addr)
+                            addServerDialog = false
+                            addServerValue = ""
+                            addServerError = false
+                        }
+                    },
+                ),
+                onDismissRequest = {
+                    addServerDialog = false
+                    addServerError = false
+                },
+            )
+
+            // 删除服务器确认弹窗（标题「删除此服务器信息？」，左取消右删除）
+            val pendingDelete = deleteServerTarget
+            OverlayDialog(
+                outsideMargin = dialogOutsideMargin(barMode),
+                show = pendingDelete != null,
+                title = Strings.deleteServerTitle,
+                onDismissRequest = { deleteServerTarget = null },
+            ) {
+                DialogButtonBar(
+                    negative = DialogButtonBarAction(
+                        text = Strings.cancel,
+                        onClick = { deleteServerTarget = null },
+                    ),
+                    positive = DialogButtonBarAction(
+                        text = Strings.delete,
+                        onClick = {
+                            if (pendingDelete != null) ServerStore.remove(ctx, pendingDelete)
+                            deleteServerTarget = null
+                        },
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
             // 信息页右上角悬浮按钮的下拉弹窗：主信息页 / 聊天信息 / 坐标信息 / 背包信息
             OverlayDropdownPopup(
                 entry = DropdownEntry(
@@ -1333,12 +1414,23 @@ private fun App(
 /* ---------------- 第 1 页：信息 ---------------- */
 
 @Composable
-private fun InfoPage(curVer: String, infoTab: Int, active: Boolean = true) {
+private fun InfoPage(
+    curVer: String,
+    infoTab: Int,
+    active: Boolean = true,
+    onAddServer: () -> Unit = {},
+    onDeleteServer: (String) -> Unit = {},
+) {
     when (infoTab) {
         1 -> ChatInfoPage()
         2 -> CoordinateInfoPage()
         3 -> InventoryInfoPage(active = active)
-        else -> MainInfoPage(curVer)
+        else -> MainInfoPage(
+            curVer,
+            active = active,
+            onAddServer = onAddServer,
+            onDeleteServer = onDeleteServer,
+        )
     }
 }
 
@@ -1363,11 +1455,59 @@ private fun MultiLineInfoRow(title: String, lines: List<String>) {
     )
 }
 
+/** 服务器状态卡片的详情行：把 Ping 返回的 MOTD / 版本 / 协议 / 人数 / 模式 / 世界 / ID / 延迟都列出来。 */
+private fun serverDetailLines(st: ServerPingState?): List<String> {
+    if (st == null || st.online != true) return emptyList()
+    val lines = mutableListOf<String>()
+    val motd = st.motdLines
+        .filter { it.isNotBlank() }
+        .map { it.replace(Regex("§."), "") }
+        .joinToString(" / ")
+    if (motd.isNotBlank()) lines.add(Strings.serverInfoMotd(motd))
+    val ver = st.version
+    if (ver != null || st.protocol != null) {
+        lines.add(Strings.serverInfoVersion(ver ?: "?", st.protocol))
+    }
+    if (st.playersOnline != null || st.playersMax != null) {
+        lines.add(Strings.serverInfoPlayers(st.playersOnline, st.playersMax))
+    }
+    if (!st.gamemode.isNullOrBlank()) lines.add(Strings.serverInfoGamemode(st.gamemode))
+    if (!st.edition.isNullOrBlank()) lines.add(Strings.serverInfoEdition(st.edition))
+    if (!st.levelName.isNullOrBlank()) lines.add(Strings.serverInfoWorld(st.levelName))
+    if (!st.serverId.isNullOrBlank()) lines.add(Strings.serverInfoServerId(st.serverId))
+    if (st.latencyMs != null) lines.add(Strings.serverInfoLatency(st.latencyMs))
+    if (lines.isEmpty()) lines.add(Strings.serverNoDetails)
+    return lines
+}
+
 @Composable
-private fun MainInfoPage(curVer: String) {
+private fun MainInfoPage(
+    curVer: String,
+    active: Boolean = true,
+    onAddServer: () -> Unit = {},
+    onDeleteServer: (String) -> Unit = {},
+) {
     val ctx = LocalContext.current
     var logLines by remember { mutableStateOf<List<String>>(emptyList()) }
     var chatLines by remember { mutableStateOf<List<String>>(emptyList()) }
+    val servers = ServerStore.servers.value
+    val foreground = AppVisibility.visible.value
+    var pingStates by remember { mutableStateOf<Map<String, ServerPingState>>(emptyMap()) }
+
+    // 服务器状态查询：每秒查一次；仅作 RakNet Ping 查询（不登录）；退后台/离开信息页立即停止
+    LaunchedEffect(servers, active, foreground) {
+        if (servers.isEmpty()) {
+            pingStates = emptyMap()
+            return@LaunchedEffect
+        }
+        if (!active || !foreground) return@LaunchedEffect
+        while (isActive) {
+            val started = System.currentTimeMillis()
+            pingStates = pingServers(servers)
+            val remain = 1000L - (System.currentTimeMillis() - started)
+            delay(remain.coerceAtLeast(100L))
+        }
+    }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -1399,7 +1539,7 @@ private fun MainInfoPage(curVer: String) {
         item { InfoRow(Strings.version, curVer) }
         item { InfoRow(Strings.logDirectory, LogPaths.dir(ctx).absolutePath) }
         // 锁定文本：不替换成实际账号名
-        item { InfoRow(Strings.chatDirectory, "/sdcard/BotsFile/ChatMessages/账号名字") }
+        item { InfoRow(Strings.chatDirectory, Strings.chatDirectoryPathHint) }
         item { InfoRow(Strings.supportedProtocols, "1.26.00~1.26.70") }
         item {
             MultiLineInfoRow(
@@ -1445,6 +1585,42 @@ private fun MainInfoPage(curVer: String) {
             }
         }
     }
+
+    // 第三张卡片：服务器状态（第一条为「增加服务器信息」，下方是已添加服务器的查询状态）
+    Group {
+        item {
+            BasicComponent(
+                title = Strings.addServerInfo,
+                onClick = onAddServer,
+            )
+        }
+        servers.forEach { address ->
+            val st = pingStates[address]
+            item {
+                val details = serverDetailLines(st)
+                BasicComponent(
+                    title = address,
+                    summary = details.takeIf { it.isNotEmpty() }?.joinToString("\n"),
+                    onClick = { onDeleteServer(address) },
+                    endActions = {
+                        Text(
+                            when {
+                                st == null -> Strings.serverQuerying
+                                st.online == true -> Strings.serverOnline
+                                else -> Strings.serverOffline
+                            },
+                            color = when (st?.online) {
+                                true -> Accent
+                                false -> Bad
+                                else -> Sub
+                            },
+                            style = COUITheme.textStyles.bodyS,
+                        )
+                    },
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -1481,8 +1657,11 @@ private fun CoordinateInfoPage() {
         } else {
             players.forEach { p ->
                 item {
+                    val playerName = Regex("^未知玩家\\((\\d+)\\)$").matchEntire(p.name)?.let {
+                        Strings.unknownPlayer(it.groupValues[1])
+                    } ?: p.name
                     InfoRow(
-                        title = p.name,
+                        title = playerName,
                         value = String.format(Locale.ROOT, "X %.2f  Y %.2f  Z %.2f", p.x, p.y, p.z),
                     )
                 }
@@ -1557,7 +1736,7 @@ private fun ChatInfoPage() {
     val bodyText = when {
         current == null -> Strings.noOnlineAccounts
         msgs.isEmpty() -> Strings.noChatMessages
-        else -> msgs.joinToString("\n") { "[${it.time}] ${it.text}" }
+        else -> msgs.joinToString("\n") { "[${it.time}] ${MessageTranslator.translate(it.text)}" }
     }
     val headerText = current?.let { acc ->
         val path = ChatStore.latestFiles.value[acc]?.takeIf { it.isNotEmpty() }
@@ -1798,7 +1977,7 @@ private fun ModulePage(onPickBackground: () -> Unit) {
         alignment = PopupPositionProvider.Align.End,
         onDismissRequest = { langOpen = false },
         onDismissFinished = { langClick.clear() },
-        maxHeight = null,
+        maxHeight = 420.dp,
         renderInRootScaffold = true,
         preciseClickState = langClick,
     ) {
@@ -1887,7 +2066,7 @@ private fun LogPage(
         else -> LogStore.detailed().takeLast(50)
     }
     val text = lines
-        .map { "[${it.time}] [${it.level}] ${it.text}" }
+        .map { "[${it.time}] [${it.level}] ${LogLocalizer.localize(it.text)}" }
         .ifEmpty {
             listOf(
                 when (logTab) {
@@ -1952,7 +2131,7 @@ private fun AboutPage(
     val apacheText = rememberAssetText("licenses/LICENSE-Apache-2.0.txt")
     // 第三方许可正文跟随当前语言切换
     val thirdPartyText = rememberAssetText(
-        "licenses/THIRD_PARTY_LICENSES_${LangPrefs.lang.value.code}.txt",
+        "licenses/THIRD_PARTY_LICENSES_${LangPrefs.lang.value.licenseCode}.txt",
     )
 
     // 检查更新卡片

@@ -108,6 +108,45 @@ private object InvAssets {
     }
 }
 
+/** 各语言物品名（assets/lang/items/<pack>.json），按当前应用语言懒加载。 */
+private object InvI18n {
+    private val cache = ConcurrentHashMap<String, Map<String, String>>()
+    val current = mutableStateOf<Map<String, String>>(emptyMap())
+
+    /** 在 IO 线程读取资源并返回；不直接写 Compose 状态。 */
+    fun load(ctx: Context, pack: String): Map<String, String> {
+        cache[pack]?.let { return it }
+        val map = runCatching {
+            val out = HashMap<String, String>()
+            ctx.assets.open("lang/items/$pack.json").bufferedReader(Charsets.UTF_8).use { r ->
+                val root = JSONObject(r.readText())
+                val keys = root.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val v = root.optString(k)
+                    if (v.isNotEmpty()) out[k] = v
+                }
+            }
+            out
+        }.getOrDefault(emptyMap())
+        cache[pack] = map
+        return map
+    }
+
+    /** 主线程应用语言包（触发界面刷新）。 */
+    fun apply(map: Map<String, String>) {
+        current.value = map
+    }
+}
+
+private fun localizedItemName(raw: String): String? {
+    val map = InvI18n.current.value
+    if (map.isEmpty()) return null
+    return map[raw]?.takeIf { it.isNotEmpty() }
+        ?: map[raw.substringAfter(':')]?.takeIf { it.isNotEmpty() }
+        ?: map[raw.removePrefix("item.")]?.takeIf { it.isNotEmpty() }
+}
+
 /** 物品贴图缓存（assets/inv/icons 目录下的 png）。 */
 private object InvIcons {
     private val cache = ConcurrentHashMap<String, ImageBitmap>()
@@ -335,22 +374,32 @@ private fun slotLabel(container: Int, slot: Int): String = when (container) {
     else -> Strings.containerSlot(container, slot)
 }
 
-/** 物品名：英文界面优先用英文名，其余语言优先用中文名。 */
+private fun invMetaOf(metas: Map<String, InvMeta>, raw: String): InvMeta? =
+    metas[raw] ?: metas[raw.substringAfter(':')] ?: metas[raw.removePrefix("item.")]
+
+/** 物品名：优先使用当前语言对应的本地化名称，再回退物品表里的中/英文名。 */
 private fun invItemName(meta: InvMeta?, raw: String): String {
-    val enFirst = LangPrefs.lang.value == AppLang.EnUs
-    val primary = if (enFirst) meta?.en else meta?.zh
-    val fallback = if (enFirst) meta?.zh else meta?.en
-    return primary?.takeIf { it.isNotEmpty() }
-        ?: fallback?.takeIf { it.isNotEmpty() }
-        ?: raw.ifEmpty { Strings.unknownItem }
+    localizedItemName(raw)?.let { return it }
+    val lang = LangPrefs.lang.value
+    return when (lang) {
+        AppLang.ZhCn, AppLang.ZhTw, AppLang.ZhHk ->
+            meta?.zh?.takeIf { it.isNotEmpty() } ?: meta?.en?.takeIf { it.isNotEmpty() }
+        AppLang.EnUs, AppLang.EnGb ->
+            meta?.en?.takeIf { it.isNotEmpty() } ?: meta?.zh?.takeIf { it.isNotEmpty() }
+        else ->
+            meta?.en?.takeIf { it.isNotEmpty() } ?: meta?.zh?.takeIf { it.isNotEmpty() }
+    } ?: raw.ifEmpty { Strings.unknownItem }
 }
 
 /**
  * 背包信息页：下拉切换在线账号，原版背包布局展示容器 0（36 格）、
  * 盔甲 120（4 格）与副手 119（1 格）。
  *
- * 交互与游戏一致：点按拿起/放下（同物品合并、不同物品交换），
- * 长按物品拆出一半到光标，按住滑动到目标格松手即可移动；拆完后也可以继续点按移动。
+ * 交互采用我的世界原版（Bedrock 触屏）方案：
+ * - 点按物品格：把整组拿到光标（选择）；
+ * - 光标有物品时点目标格：空位放下、同类合并、异类互换；手持时也可按住拖到目标格松手放下；
+ * - 长按物品格并左右滑动：选择拆分数量（默认一半），松手把选中数量拿到光标，再点目标格放下；
+ * - 「放回」按钮把光标物品放回拿起时的原格。
  */
 @Composable
 internal fun InventoryInfoPage(active: Boolean = true) {
@@ -384,6 +433,11 @@ internal fun InventoryInfoPage(active: Boolean = true) {
 
     val metas by produceState<Map<String, InvMeta>>(emptyMap()) {
         value = withContext(Dispatchers.IO) { InvAssets.load(ctx) }
+    }
+    val langPack = LangPrefs.lang.value.pack
+    LaunchedEffect(langPack) {
+        val map = withContext(Dispatchers.IO) { InvI18n.load(ctx, langPack) }
+        InvI18n.apply(map)
     }
 
     // 背包页独立高频轮询：只取一个账号的背包 + 光标 + 经验值，150ms 刷新一次。
@@ -461,17 +515,19 @@ internal fun InventoryInfoPage(active: Boolean = true) {
         for (s in inventory) m["${s.container}-${s.slot}"] = s
         m
     }
-    var activeKey by rememberSaveable(current) { mutableStateOf<String?>(null) }
+    var inspectKey by rememberSaveable(current) { mutableStateOf<String?>(null) }
     val slotBounds = remember(current) { mutableStateMapOf<String, Rect>() }
     var panelCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var dragHeld by remember(current) { mutableStateOf<InvSlot?>(null) }
     var dragPos by remember(current) { mutableStateOf<Offset?>(null) }
     var hoverKey by remember(current) { mutableStateOf<String?>(null) }
+    var splitKey by remember(current) { mutableStateOf<String?>(null) }
+    var splitAmount by remember(current) { mutableStateOf(1) }
 
     val latestSlots by rememberUpdatedState(slotMap)
     val latestCursor by rememberUpdatedState(snap.cursor)
 
-    val metaOf: (InvSlot?) -> InvMeta? = { s -> s?.let { metas[it.name] } }
+    val metaOf: (InvSlot?) -> InvMeta? = { s -> s?.let { invMetaOf(metas, it.name) } }
     val panel = rememberResBitmap(R.drawable.mc_inv_panel)
     val emptyArmor = listOf(
         "empty_armor_slot_helmet.png",
@@ -482,7 +538,7 @@ internal fun InventoryInfoPage(active: Boolean = true) {
     val density = LocalDensity.current
     val paddingPx = with(density) { 12.dp.toPx() }
 
-    // 面板根节点统一处理手势：点按拿放、长按拆分、滑动移动，避免格子和页面滚动打架。
+    // 面板根节点统一处理手势（原版触屏方案）：点按拿起/放下、长按滑动选拆分数量、手持拖动。
     val gestureModifier = Modifier.pointerInput(current) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
@@ -490,24 +546,25 @@ internal fun InventoryInfoPage(active: Boolean = true) {
             val startRoot = coords.localToRoot(down.position)
             val startKey = hitSlot(slotBounds, startRoot)
             if (startKey == null) {
-                // 点在格子以外：只等待手指抬起，不影响页面滚动
+                // 点在格子以外：不影响页面滚动
                 while (true) {
                     val ev = awaitPointerEvent()
                     if (ev.changes.none { it.pressed }) break
                 }
                 return@awaitEachGesture
             }
-            activeKey = startKey
+            inspectKey = startKey
             val startWall = System.currentTimeMillis()
             val timeoutMs = viewConfiguration.longPressTimeoutMillis
             val startItem = latestSlots[startKey]
             val cursorAtStart = latestCursor
 
             var longPress = false
-            var dragMode = 0 // 1=长按拆分拖动，2=手持物品拖动
+            var dragMode = 0 // 0=点按，2=手持拖动，3=长按拆分选数量
             var cancelled = false
             var upPos: Offset? = null
             var lastPos = down.position
+            var localSplitAmount = 1
 
             while (true) {
                 val event = if (longPress) {
@@ -518,30 +575,17 @@ internal fun InventoryInfoPage(active: Boolean = true) {
                 }
                 if (event == null) {
                     // 达到长按时间
-                    if (cursorAtStart != null) {
-                        longPress = true
+                    longPress = true
+                    if (cursorAtStart == null && startItem != null) {
+                        dragMode = 3
+                        splitKey = startKey
+                        localSplitAmount = if (startItem.count > 1) (startItem.count + 1) / 2 else 1
+                        splitAmount = localSplitAmount
+                    } else if (cursorAtStart != null) {
                         dragMode = 2
                         dragHeld = cursorAtStart
                         dragPos = down.position
                         hoverKey = startKey
-                    } else if (startItem != null) {
-                        val half = if (startItem.count > 1) (startItem.count + 1) / 2 else startItem.count
-                        activeKey = startKey
-                        sendInvCmd(current) {
-                            put("type", "InvTake")
-                            put("container", startItem.container)
-                            put("slot", startItem.slot)
-                            put("amount", half)
-                        }
-                        longPress = true
-                        dragMode = 1
-                        dragHeld = startItem.copyCount(half)
-                        dragPos = down.position
-                        hoverKey = startKey
-                    } else {
-                        // 长按空格：不触发操作，避免忙等
-                        longPress = true
-                        dragMode = 0
                     }
                     continue
                 }
@@ -556,79 +600,76 @@ internal fun InventoryInfoPage(active: Boolean = true) {
                     break
                 }
                 if (!longPress) {
-                    val dist = (change.position - down.position).getDistance()
-                    if (dist > viewConfiguration.touchSlop) {
+                    if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
                         // 长按前移动：交给外层页面滚动
                         cancelled = true
                         break
                     }
-                } else if (dragMode != 0) {
+                } else {
                     change.consume()
-                    dragPos = change.position
-                    val root = coords.localToRoot(change.position)
-                    hoverKey = hitSlot(slotBounds, root)
+                    if (dragMode == 3 && startItem != null) {
+                        val width = coords.size.width.toFloat().coerceAtLeast(1f)
+                        val dx = change.position.x - down.position.x
+                        val base = if (startItem.count > 1) (startItem.count + 1) / 2f else 1f
+                        val delta = (dx / (width * 0.45f)) * (startItem.count / 2f)
+                        localSplitAmount = (base + delta).roundToInt().coerceIn(1, startItem.count)
+                        splitAmount = localSplitAmount
+                    } else if (dragMode == 2) {
+                        dragPos = change.position
+                        hoverKey = hitSlot(slotBounds, coords.localToRoot(change.position))
+                    }
                 }
             }
 
-            if (dragMode != 0) {
-                val localUp = upPos ?: lastPos
-                val rootUp = coords.localToRoot(localUp)
-                val targetKey = hitSlot(slotBounds, rootUp)
-                if (targetKey != null) {
-                    val (tc, ts) = parseSlotKey(targetKey)
-                    // 拆出的那一半松手在源格/外面时保持手持，便于之后继续点按移动
-                    if (!(dragMode == 1 && targetKey == startKey)) {
-                        sendInvCmd(current) {
-                            put("type", "InvPlace")
-                            put("container", tc)
-                            put("slot", ts)
+            val upRoot = upPos?.let { coords.localToRoot(it) }
+            val upKey = upRoot?.let { hitSlot(slotBounds, it) }
+            if (!cancelled) {
+                when (dragMode) {
+                    3 -> {
+                        val item = startItem
+                        splitKey = null
+                        if (item != null) {
+                            // 松手：按选中的数量拿到光标（之后点/拖到目标格放下）
+                            sendInvCmd(current) {
+                                put("type", "InvTake")
+                                put("container", item.container)
+                                put("slot", item.slot)
+                                put("amount", localSplitAmount)
+                            }
                         }
-                        activeKey = null
                     }
-                }
-            } else if (!cancelled && !longPress && upPos != null) {
-                val cur = latestCursor
-                val upKey = hitSlot(slotBounds, coords.localToRoot(upPos)) ?: startKey
-                val (tc, ts) = parseSlotKey(upKey)
-                if (cur != null) {
-                    // 长按拆分后光标上有物品：点目标格放下（合并/交换）
-                    sendInvCmd(current) {
-                        put("type", "InvPlace")
-                        put("container", tc)
-                        put("slot", ts)
+                    2 -> {
+                        if (upKey != null) {
+                            val (tc, ts) = parseSlotKey(upKey)
+                            sendInvCmd(current) {
+                                put("type", "InvPlace")
+                                put("container", tc)
+                                put("slot", ts)
+                            }
+                            inspectKey = upKey
+                        }
                     }
-                    activeKey = null
-                } else {
-                    // 普通点按：只选中，不直接移动；再点其他格子才移动/互换
-                    val sel = activeKey
-                    val selItem = sel?.let { latestSlots[it] }
-                    if (selItem == null) {
-                        activeKey = if (latestSlots[startKey] != null) startKey else null
-                    } else if (upKey == sel) {
-                        // 再点已选中的格子：取消选择
-                        activeKey = null
-                    } else {
-                        val targetItem = latestSlots[upKey]
-                        if (targetItem != null) {
-                            // 目标有物品：整格互换
-                            sendInvCmd(current) {
-                                put("type", "InvTransfer")
-                                put("from_container", selItem.container)
-                                put("from_slot", selItem.slot)
-                                put("to_container", targetItem.container)
-                                put("to_slot", targetItem.slot)
+                    else -> {
+                        if (upPos != null) {
+                            if (cursorAtStart != null) {
+                                // 光标有物品：点格子放下（空位放入 / 同类合并 / 异类互换）
+                                val targetKey = upKey ?: startKey
+                                val (tc, ts) = parseSlotKey(targetKey)
+                                sendInvCmd(current) {
+                                    put("type", "InvPlace")
+                                    put("container", tc)
+                                    put("slot", ts)
+                                }
+                                inspectKey = targetKey
+                            } else if (startItem != null) {
+                                // 光标为空：点物品拿起整组
+                                sendInvCmd(current) {
+                                    put("type", "InvTake")
+                                    put("container", startItem.container)
+                                    put("slot", startItem.slot)
+                                    put("amount", startItem.count)
+                                }
                             }
-                            activeKey = null
-                        } else if (hitSlot(slotBounds, coords.localToRoot(upPos)) != null) {
-                            // 目标为空：整组移动到目标格
-                            sendInvCmd(current) {
-                                put("type", "InvTransfer")
-                                put("from_container", selItem.container)
-                                put("from_slot", selItem.slot)
-                                put("to_container", tc)
-                                put("to_slot", ts)
-                            }
-                            activeKey = null
                         }
                     }
                 }
@@ -637,6 +678,7 @@ internal fun InventoryInfoPage(active: Boolean = true) {
             dragHeld = null
             dragPos = null
             hoverKey = null
+            splitKey = null
         }
     }
 
@@ -676,8 +718,8 @@ internal fun InventoryInfoPage(active: Boolean = true) {
                                     meta = metaOf(s),
                                     modifier = Modifier.onGloballyPositioned { slotBounds[key] = it.boundsInRoot() },
                                     backgroundIcon = emptyArmor[i],
-                                    selected = activeKey == key,
-                                    dropTarget = hoverKey == key,
+                                    selected = snap.cursor == null && inspectKey == key && s != null,
+                                    dropTarget = hoverKey == key || splitKey == key,
                                 )
                             }
                         }
@@ -693,8 +735,8 @@ internal fun InventoryInfoPage(active: Boolean = true) {
                                 meta = metaOf(s),
                                 modifier = Modifier.onGloballyPositioned { slotBounds[key] = it.boundsInRoot() },
                                 backgroundIcon = "empty_armor_slot_shield.png",
-                                selected = activeKey == key,
-                                dropTarget = hoverKey == key,
+                                selected = snap.cursor == null && inspectKey == key && s != null,
+                                dropTarget = hoverKey == key || splitKey == key,
                             )
                         }
                     }
@@ -713,8 +755,8 @@ internal fun InventoryInfoPage(active: Boolean = true) {
                                     item = s,
                                     meta = metaOf(s),
                                     modifier = Modifier.onGloballyPositioned { slotBounds[key] = it.boundsInRoot() },
-                                    selected = activeKey == key,
-                                    dropTarget = hoverKey == key,
+                                    selected = snap.cursor == null && inspectKey == key && s != null,
+                                    dropTarget = hoverKey == key || splitKey == key,
                                 )
                             }
                         }
@@ -733,15 +775,45 @@ internal fun InventoryInfoPage(active: Boolean = true) {
                                 item = s,
                                 meta = metaOf(s),
                                 modifier = Modifier.onGloballyPositioned { slotBounds[key] = it.boundsInRoot() },
-                                selected = activeKey == key,
+                                selected = snap.cursor == null && inspectKey == key && s != null,
                                 hotbarSelected = col == snap.selectedHotbar,
-                                dropTarget = hoverKey == key,
+                                dropTarget = hoverKey == key || splitKey == key,
                             )
                         }
                     }
                 }
 
-                // 拖动时跟随手指的悬浮物品
+                // 长按拆分：格子顶部显示当前选中的拆分数量
+                val splitSlot = splitKey?.let { slotMap[it] }
+                if (splitSlot != null) {
+                    val splitIcon = rememberInvIcon(metaOf(splitSlot)?.tex)
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .zIndex(3f)
+                            .drawBehind {
+                                drawRoundRect(
+                                    color = Color(0xE6000000),
+                                    cornerRadius = CornerRadius(8.dp.toPx()),
+                                )
+                            }
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (splitIcon != null) {
+                                PixelImage(splitIcon, Modifier.size(18.dp))
+                                Spacer(Modifier.size(4.dp))
+                            }
+                            Text(
+                                text = "${Strings.itemCount} $splitAmount / ${splitSlot.count}",
+                                color = Color.White,
+                                style = COUITheme.textStyles.bodyS.copy(fontWeight = FontWeight.Bold),
+                            )
+                        }
+                    }
+                }
+
+                // 手持拖动时跟随手指的悬浮物品
                 val held = dragHeld
                 val pos = dragPos
                 if (held != null && pos != null) {
@@ -764,8 +836,9 @@ internal fun InventoryInfoPage(active: Boolean = true) {
     // 手持物品条 + 放回按钮
     val cursor = snap.cursor
     if (cursor != null) {
-        val meta = metas[cursor.name]
+        val meta = invMetaOf(metas, cursor.name)
         val name = invItemName(meta, cursor.name)
+        val handIcon = rememberInvIcon(meta?.tex)
         Group(Strings.handItem) {
             item {
                 Row(
@@ -774,6 +847,10 @@ internal fun InventoryInfoPage(active: Boolean = true) {
                         .padding(horizontal = 4.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (handIcon != null) {
+                        PixelImage(handIcon, Modifier.size(22.dp))
+                        Spacer(Modifier.size(6.dp))
+                    }
                     Text(
                         text = "$name ×${cursor.count}",
                         color = TextMain,
@@ -795,18 +872,6 @@ internal fun InventoryInfoPage(active: Boolean = true) {
         }
     }
 
-    val selectedHint = activeKey?.let { slotMap[it] }
-    if (selectedHint != null && cursor == null) {
-        val meta = metas[selectedHint.name]
-        val name = invItemName(meta, selectedHint.name)
-        Text(
-            Strings.selectedHint(name, selectedHint.count),
-            color = Accent,
-            modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
-            style = COUITheme.textStyles.bodyS,
-        )
-    }
-
     Text(
         Strings.inventoryGestureHint,
         color = Sub,
@@ -823,9 +888,9 @@ internal fun InventoryInfoPage(active: Boolean = true) {
         )
     }
 
-    val selectedItem = activeKey?.let { slotMap[it] } ?: cursor
+    val selectedItem = cursor ?: inspectKey?.let { slotMap[it] }
     if (selectedItem != null) {
-        val meta = metas[selectedItem.name]
+        val meta = invMetaOf(metas, selectedItem.name)
         val title = invItemName(meta, selectedItem.name)
         Group(Strings.itemInfo) {
             item {

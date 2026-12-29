@@ -1,5 +1,7 @@
 package com.be.afk
 
+import com.example.couitpl.Strings
+
 import android.content.Context
 import androidx.compose.runtime.mutableStateOf
 import com.be.afk.auth.AccountStore
@@ -90,7 +92,7 @@ object BotStore {
         }
         result
     }.getOrElse { t ->
-        val m = "Online: 刷新登录凭证异常：${t.javaClass.simpleName}: ${t.message}"
+        val m = Strings.credsRefreshException("${t.javaClass.simpleName}: ${t.message}")
         FileLog.error("refreshCredentials failed: ${t.javaClass.name}: ${t.message}")
         LogStore.error(m)
         ExtractionResult(null, m)

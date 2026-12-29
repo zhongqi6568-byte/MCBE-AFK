@@ -7,13 +7,12 @@ android {
     namespace = "com.example.couitpl"
     compileSdk = 37
 
-
     defaultConfig {
         applicationId = "com.be.afk"
         minSdk = 29
         targetSdk = 37
-        versionCode = 73
-        versionName = "0.9.61"
+        versionCode = 85
+        versionName = "0.9.73"
     }
 
     buildFeatures {
