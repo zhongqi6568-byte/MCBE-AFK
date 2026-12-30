@@ -25,7 +25,6 @@ use bedrock::protocol::v662::packets::{
     RequestNetworkSettingsPacket, RespawnPacket, SetLocalPlayerAsInitializedPacket,
 };
 use bedrock::protocol::v662::types::ActorRuntimeID;
-use bedrock::protocol::v898::packets::{InteractPacket, InteractPacketAction};
 use bedrock::protocol::ProtoVersion;
 use nethernet_tokio::{ConnectionConfig, HttpSignaling, NetherClient, ServerIdentity, Timeouts};
 use p384::SecretKey;
@@ -100,6 +99,56 @@ fn apply_android_client_data(cd: &mut ClientData) {
     cd.play_fab_id = String::new();
     cd.party_id = String::new();
     cd.party_leader = false;
+}
+
+/// 1.21 全系（协议 < 924）ClientData 兼容处理。
+/// 1.21.90 起服务端登录校验变严：`SelfSignedId` 必须是合法 UUID、`PlayFabId` 需为 16 位 hex，
+/// `ClientRandomId` 保持正数；否则会直接回 `disconnectionScreen.notAuthenticated`。
+fn prepare_client_data_121(cd: &mut ClientData) {
+    if cd.self_signed_id.is_empty() {
+        cd.self_signed_id = uuid::Uuid::new_v4().to_string();
+    }
+    if cd.play_fab_id.is_empty() {
+        let hex = uuid::Uuid::new_v4().simple().to_string();
+        cd.play_fab_id = hex[..16].to_string();
+    }
+    if cd.client_random_id <= 0 {
+        cd.client_random_id = (cd.client_random_id & i64::MAX).max(1);
+    }
+}
+
+/// 按协议版本生成实际签名的 ClientData JSON：
+/// - 1.21 系（< 924）与 1.26 系字段不同：库结构（bedrock-rs）按 1.26 建模，
+///   1.21 系需去掉 `FilterProfanity/ClientEditor*/ProfileHash/PartyId/IsPartyLeader/Nonce`
+///   这些 1.26 字段，并补上 1.21 官方客户端必带的 `IsEditorMode=false`；
+/// - 1.21.0~1.21.80（< 818）官方仍带 `ThirdPartyNameOnly=false`，1.21.90 起该字段已移除；
+/// - 1.21.111+（>= 844）官方客户端已移除 `PlayFabId`；
+/// - 1.26 系（>= 924）保持原样（已真机验证）。
+fn client_data_json(cd: &ClientData, protocol: i32) -> Result<serde_json::Value, BoxErr> {
+    let mut value = serde_json::to_value(cd).map_err(|e| e.to_string())?;
+    if protocol < 924 {
+        if let Some(obj) = value.as_object_mut() {
+            for key in [
+                "FilterProfanity",
+                "ClientEditorConnectionIntent",
+                "ClientIsEditorCapable",
+                "ProfileHash",
+                "PartyId",
+                "IsPartyLeader",
+                "Nonce",
+            ] {
+                obj.remove(key);
+            }
+            obj.insert("IsEditorMode".to_string(), serde_json::json!(false));
+            if protocol < 818 {
+                obj.insert("ThirdPartyNameOnly".to_string(), serde_json::json!(false));
+            }
+            if protocol >= 844 {
+                obj.remove("PlayFabId");
+            }
+        }
+    }
+    Ok(value)
 }
 
 /// Game version + protocol number this mod speaks.
@@ -346,32 +395,6 @@ async fn send(conn: &mut Connection<P>, name: &str, pk: P) -> Result<(), BoxErr>
         state::packet_log(name, format!("发送 {desc}"));
     }
     conn.send(&[pk]).await.map_err(|e| e.to_string().into())
-}
-
-/// 请求打开玩家背包界面：真实客户端在点开背包时发送 InteractPacket(OpenInventory)，
-/// 服务端随后回 ContainerOpenPacket 并把当前 ScreenHandler 切到玩家背包；
-/// 在此之前直接发 ItemStackRequest 会因找不到可校验的源槽而返回 FailedToValidateSrcSlot。
-fn make_open_inventory(runtime_id: u64) -> P {
-    P::InteractPacket(Box::new(InteractPacket::<P> {
-        action: InteractPacketAction::OpenInventory,
-        target_runtime_id: ActorRuntimeID(runtime_id),
-        mouse_position: None,
-    }))
-}
-
-/// 构造 ServerBoundLoadingScreenPacket（1=开始加载 / 2=结束加载）。
-fn make_loading_screen(start: bool) -> P {
-    use bedrock::protocol::v712::packets::{
-        ServerBoundLoadingScreenPacket, ServerBoundLoadingScreenPacketType,
-    };
-    P::ServerBoundLoadingScreenPacket(Box::new(ServerBoundLoadingScreenPacket {
-        packet_type: if start {
-            ServerBoundLoadingScreenPacketType::StartLoadingScreen
-        } else {
-            ServerBoundLoadingScreenPacketType::EndLoadingScreen
-        },
-        loading_screen_id: None,
-    }))
 }
 
 /// 客户端点击死亡界面「重生」：Respawn(ClientReadyToSpawn)。
@@ -633,6 +656,53 @@ fn token_issuer(jwt: &str) -> Option<String> {
     v.get("iss").and_then(|s| s.as_str()).map(str::to_string)
 }
 
+/// 读取 JWT 头里的 x5u（公钥 Base64），失败返回 None。
+fn jwt_header_x5u(jwt: &str) -> Option<String> {
+    let header = jwt.split('.').next()?;
+    let bytes = B64URL.decode(header.trim_end_matches('=')).ok()?;
+    let v: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+    v.get("x5u").and_then(|s| s.as_str()).map(str::to_string)
+}
+
+/// 拼 LoginPacket 的 connection_request：长度前缀 auth JSON + 长度前缀 ClientData JWT。
+fn login_request_bytes(auth_bytes: &[u8], client_data_jwt: &str) -> Vec<u8> {
+    let mut request = Vec::with_capacity(8 + auth_bytes.len() + client_data_jwt.len());
+    request.extend_from_slice(&(auth_bytes.len() as u32).to_le_bytes());
+    request.extend_from_slice(auth_bytes);
+    request.extend_from_slice(&(client_data_jwt.len() as u32).to_le_bytes());
+    request.extend_from_slice(client_data_jwt.as_bytes());
+    request
+}
+
+/// 按 gophertunnel `login.Encode` 构造在线证书链：
+/// `[自签 CA(ES384，x5u=客户端登录公钥，identityPublicKey=Mojang 证书头 x5u，
+/// certificateAuthority=true), mojangJwt, identityJwt]`。
+fn online_certificate_chain(
+    key: &SecretKey,
+    header: &Header,
+    auth: &AuthCreds,
+) -> Result<Vec<String>, BoxErr> {
+    let mojang = auth.mojang_jwt.as_deref().unwrap_or("");
+    let identity = auth.identity_jwt.as_deref().unwrap_or("");
+    if mojang.is_empty() || identity.is_empty() {
+        return Err("在线登录缺少证书链（mojang_jwt/identity_jwt 为空）".into());
+    }
+    let next_key = jwt_header_x5u(mojang)
+        .unwrap_or_else(|| bedrock::auth::MOJANG_PUBLIC_KEY.to_string());
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let claims = serde_json::json!({
+        "nbf": now.saturating_sub(6 * 3600),
+        "exp": now.saturating_add(6 * 3600),
+        "identityPublicKey": next_key,
+        "certificateAuthority": true,
+    });
+    let first_jwt = encode_es384(header, &claims, key).map_err(|e| e.to_string())?;
+    Ok(vec![first_jwt, mojang.to_string(), identity.to_string()])
+}
+
 async fn run(
     name: &str,
     host: &str,
@@ -672,29 +742,53 @@ async fn run(
         // （Connection Request invalid）。
         apply_android_client_data(&mut client_data);
         apply_steve_skin(&mut client_data);
-        client_data.self_signed_id = String::new();
-        client_data.profile_hash = String::new();
-
-        // 官方 1.26.50+（vanilla 1.26.52 抓包，见 acacia docs/auth.md）在线登录只发
-        // Token 信封：{"AuthenticationType":0,"Token":"<multiplayer token>"}，
-        // 不带 Certificate 证书链字段。
         let pub_b64 = encode_public_key(&key.public_key()).map_err(|e| e.to_string())?;
         let header = Header {
             alg: "ES384".to_string(),
             kid: None,
             x5u: Some(pub_b64),
         };
-        let client_data_jwt = encode_es384(&header, &client_data, &key).map_err(|e| e.to_string())?;
-        let auth_json = serde_json::json!({
-            "AuthenticationType": 0,
-            "Token": token,
-        });
+        let client_data_jwt = if PROTOCOL < 924 {
+            // 1.21 全系按官方客户端字段与校验要求生成 ClientData（含有效 SelfSignedId/PlayFabId）。
+            prepare_client_data_121(&mut client_data);
+            let value = client_data_json(&client_data, PROTOCOL)?;
+            encode_es384(&header, &value, &key).map_err(|e| e.to_string())?
+        } else {
+            // 1.26 系保持 0.9.55 起已真机验证的字段与签名方式。
+            client_data.self_signed_id = String::new();
+            client_data.profile_hash = String::new();
+            encode_es384(&header, &client_data, &key).map_err(|e| e.to_string())?
+        };
+
+        // 登录信封随协议版本变化：
+        // - 1.21.0~1.21.80（< 818）：旧版证书链信封 {"chain":[自签CA, mojangJwt, identityJwt]}；
+        // - 1.21.90~1.21.130（818~898）：新认证信封
+        //   {"AuthenticationType":0,"Certificate":"{\"chain\":[...]}","Token":""}；
+        // - 1.26.0+（>= 924）：沿用 0.9.55 起已验证的仅 Token 信封
+        //   {"AuthenticationType":0,"Token":"<multiplayer token>"}。
+        let legacy_auth = PROTOCOL < 818;
+        let modern_chain_auth = (818..=898).contains(&PROTOCOL);
+        let auth_json = if legacy_auth || modern_chain_auth {
+            let chain = online_certificate_chain(&key, &header, &auth)?;
+            if legacy_auth {
+                serde_json::json!({ "chain": chain })
+            } else {
+                let cert = serde_json::to_string(&serde_json::json!({ "chain": chain }))
+                    .map_err(|e| e.to_string())?;
+                serde_json::json!({
+                    "AuthenticationType": 0,
+                    "Certificate": cert,
+                    "Token": "",
+                })
+            }
+        } else {
+            serde_json::json!({
+                "AuthenticationType": 0,
+                "Token": token,
+            })
+        };
         let auth_bytes = serde_json::to_vec(&auth_json).map_err(|e| e.to_string())?;
-        let mut request = Vec::with_capacity(8 + auth_bytes.len() + client_data_jwt.len());
-        request.extend_from_slice(&(auth_bytes.len() as u32).to_le_bytes());
-        request.extend_from_slice(&auth_bytes);
-        request.extend_from_slice(&(client_data_jwt.len() as u32).to_le_bytes());
-        request.extend_from_slice(client_data_jwt.as_bytes());
+        let request = login_request_bytes(&auth_bytes, &client_data_jwt);
         state::log(
             name,
             format!("Connecting to {host}:{port} (Bedrock, online)"),
@@ -721,7 +815,45 @@ async fn run(
         let mut client_data = ClientData::offline(P::GAME_VERSION, &server_address, name);
         apply_android_client_data(&mut client_data);
         apply_steve_skin(&mut client_data);
-        ClientIdentity::offline(key, name, &client_data).map_err(|e| e.to_string())?
+        if PROTOCOL < 924 {
+            // 1.21 全系离线登录同样要按官方字段签名 ClientData。
+            prepare_client_data_121(&mut client_data);
+            let pub_b64 = encode_public_key(&key.public_key()).map_err(|e| e.to_string())?;
+            let header = Header {
+                alg: "ES384".to_string(),
+                kid: None,
+                x5u: Some(pub_b64),
+            };
+            let value = client_data_json(&client_data, PROTOCOL)?;
+            let client_data_jwt =
+                encode_es384(&header, &value, &key).map_err(|e| e.to_string())?;
+            use bedrock::auth::{AuthPayload, ConnectionRequest};
+            let cr = ConnectionRequest::self_signed(&key, name, &client_data)
+                .map_err(|e| e.to_string())?;
+            let chain = match &cr.auth.auth_payload {
+                AuthPayload::Chain(c) => c.clone(),
+                _ => Vec::new(),
+            };
+            let auth_bytes = if PROTOCOL < 818 {
+                // 1.21.0~1.21.80 离线登录用旧信封 {"chain":[自签JWT]}，不能带
+                // AuthenticationType/Certificate/Token 包装，否则旧 BDS 解析失败。
+                serde_json::to_vec(&serde_json::json!({ "chain": chain }))
+            } else {
+                // 1.21.90~1.21.130 离线登录：AuthenticationType=2（自签），Certificate 包裹证书链。
+                let cert = serde_json::to_string(&serde_json::json!({ "chain": chain }))
+                    .map_err(|e| e.to_string())?;
+                serde_json::to_vec(&serde_json::json!({
+                    "AuthenticationType": 2,
+                    "Certificate": cert,
+                    "Token": "",
+                }))
+            }
+            .map_err(|e| e.to_string())?;
+            let request = login_request_bytes(&auth_bytes, &client_data_jwt);
+            ClientIdentity::new(key, request)
+        } else {
+            ClientIdentity::offline(key, name, &client_data).map_err(|e| e.to_string())?
+        }
     };
 
     let mut conn = match net_https {
@@ -846,7 +978,9 @@ async fn run(
                         loading_with_fix = false;
                         loaded = true;
                         if runtime_id != 0 {
-                            send(&mut conn, name, make_loading_screen(false)).await?;
+                            if let Some(pk) = make_loading_screen(false) {
+                                send(&mut conn, name, pk).await?;
+                            }
                             send(
                                 &mut conn,
                                 name,
@@ -943,6 +1077,14 @@ async fn run(
                             }
                         }
                     }
+                    if let Some(names) = item_component_names(&pk) {
+                        if !names.is_empty() {
+                            state::apply_item_names(name, &names);
+                        }
+                    }
+                    if let Some((target_id, pos)) = player_location_of(&pk) {
+                        state::set_player_location(name, target_id, pos);
+                    }
                     match pk {
                         P::ResourcePacksInfoPacket(_) => {
                             send(&mut conn, name, make_rp_downloading_finished()).await?;
@@ -968,7 +1110,10 @@ async fn run(
                             if fix {
                                 // 原版流程：StartGame → LoadingScreen(1) → 区块加载 →
                                 // LoadingScreen(2) → SetLocalPlayerAsInitialized。
-                                send(&mut conn, name, make_loading_screen(true)).await?;
+                                // 1.21.0~1.21.2 没有 LoadingScreen 包，直接走 800ms 延迟初始化。
+                                if let Some(pk) = make_loading_screen(true) {
+                                    send(&mut conn, name, pk).await?;
+                                }
                                 loaded = false;
                                 loading_with_fix = true;
                                 loading_end_at =
@@ -1137,31 +1282,11 @@ async fn run(
                                 ),
                             );
                         }
-                        P::PlayerLocationPacket(pl) => {
-                            if let Some((target_id, pos)) = player_location_op(pl.as_ref()) {
-                                state::set_player_location(name, target_id, pos);
-                            }
-                        }
                         P::Unknown(u) if u.id == 162 => {
                             let names = parse_item_registry(&u.buf);
                             if !names.is_empty() {
                                 state::apply_item_names(name, &names);
                             }
-                        }
-                        P::ItemComponentPacket(ic) => {
-                            let names: Vec<(i32, String)> = ic
-                                .items
-                                .iter()
-                                .map(|e| {
-                                    let n = e
-                                        .component_item_name
-                                        .strip_prefix("minecraft:")
-                                        .unwrap_or(&e.component_item_name)
-                                        .to_string();
-                                    (e.runtime_id as i32, n)
-                                })
-                                .collect();
-                            state::apply_item_names(name, &names);
                         }
                         P::PacketViolationWarningPacket(p) => {
                             // 旧协议在多版本/新协议后端上发 ItemStackRequest 时，服务端

@@ -29,7 +29,7 @@ data class AfkConfig(
 
 /**
  * 一个可选的 BE 协议包：展示用 MC 版本号，握手机制用协议号。
- * 覆盖 1.26.00 ~ 1.26.70 全部正式版（协议号对齐本地 bedrock-rs 版本定义）。
+ * 覆盖 1.21.0 ~ 1.21.130 与 1.26.0 ~ 1.26.70 全部正式版（协议号对齐本地 bedrock-rs 版本定义）。
  */
 data class ProtocolVersion(val version: String, val protocol: Int)
 
@@ -37,8 +37,27 @@ object ProtocolVersions {
     /** 默认连最新正式版 1.26.70。 */
     const val DEFAULT_PROTOCOL = 2259
 
-    /** 1.26.x 正式版 → 协议号，按版本号升序。 */
+    /** 1.21.x + 1.26.x 正式版 → 协议号，按版本号升序。 */
     val all: List<ProtocolVersion> = listOf(
+        // ===== 1.21 全系（协议 685 ~ 898）=====
+        ProtocolVersion("1.21.0", 685),
+        ProtocolVersion("1.21.1", 685),
+        ProtocolVersion("1.21.2", 686),
+        ProtocolVersion("1.21.3", 686),
+        ProtocolVersion("1.21.20", 712),
+        ProtocolVersion("1.21.30", 729),
+        ProtocolVersion("1.21.40", 748),
+        ProtocolVersion("1.21.50", 766),
+        ProtocolVersion("1.21.60", 776),
+        ProtocolVersion("1.21.70", 786),
+        ProtocolVersion("1.21.80", 800),
+        ProtocolVersion("1.21.90", 818),
+        ProtocolVersion("1.21.93", 819),
+        ProtocolVersion("1.21.100", 827),
+        ProtocolVersion("1.21.111", 844),
+        ProtocolVersion("1.21.120", 859),
+        ProtocolVersion("1.21.130", 898),
+        // ===== 1.26 全系（协议 924 ~ 2259）=====
         ProtocolVersion("1.26.0", 924),
         ProtocolVersion("1.26.10", 944),
         ProtocolVersion("1.26.20", 975),

@@ -124,6 +124,132 @@ macro_rules! inv_impl_v662 {
     };
 }
 
+/// 1.21.0~1.21.2（v685/v686）：背包包全部是 v662 布局，
+/// InventorySlotPacket.container_id 是 ContainerID 包装类型（需要 .0）。
+macro_rules! inv_impl_121_wrap {
+    () => {
+        fn inventory_event(pk: &P) -> Option<crate::state::InvEvent> {
+            use crate::state::InvEvent;
+            let item = super::item_from_v662;
+            match pk {
+                P::InventoryContentPacket(p) => Some(InvEvent::Content {
+                    container_id: p.inventory_id as i32,
+                    slots: p.slots.iter().map(item).collect(),
+                }),
+                P::InventorySlotPacket(p) => Some(InvEvent::Slot {
+                    container_id: p.container_id.0 as i32,
+                    slot: p.slot,
+                    item: item(&p.item),
+                }),
+                P::MobEquipmentPacket(p) => Some(InvEvent::Equip {
+                    target_runtime_id: p.target_runtime_id.0,
+                    container_id: p.container_id.0 as i32,
+                    slot: p.slot as i32,
+                    selected_slot: p.selected_slot as i32,
+                    item: item(&p.item),
+                }),
+                _ => None,
+            }
+        }
+
+        /// 构造客户端→服务端的 MobEquipmentPacket（1.21 全系都是 v662 物品堆）。
+        fn make_mob_equipment(runtime_id: u64, slot: i8, item: &crate::state::InvItem) -> P {
+            use bedrock::protocol::v662::enums::ContainerID;
+            use bedrock::protocol::v662::packets::MobEquipmentPacket;
+            use bedrock::protocol::v662::types::{ActorRuntimeID, NetworkItemStackDescriptor};
+            let desc = if item.id == 0 || item.count == 0 {
+                NetworkItemStackDescriptor {
+                    id: 0,
+                    stack_size: None,
+                    aux_value: None,
+                    net_id_variant: None,
+                    block_runtime_id: None,
+                    user_data_buffer: None,
+                }
+            } else {
+                NetworkItemStackDescriptor {
+                    id: item.id,
+                    stack_size: Some(item.count),
+                    aux_value: Some(item.aux),
+                    net_id_variant: Some(if item.net_id != 0 { Some(item.net_id) } else { None }),
+                    block_runtime_id: Some(0),
+                    user_data_buffer: Some(Vec::new()),
+                }
+            };
+            P::MobEquipmentPacket(Box::new(MobEquipmentPacket::<P> {
+                target_runtime_id: ActorRuntimeID(runtime_id),
+                item: desc,
+                slot,
+                selected_slot: slot,
+                container_id: ContainerID::INVENTORY,
+            }))
+        }
+    };
+}
+
+/// 1.21.20（v712）：InventoryContent 加了 container_name_dynamic_id，
+/// InventorySlot.container_id 变成 i32（不再包装），物品堆仍是 v662。
+macro_rules! inv_impl_121_v712 {
+    () => {
+        fn inventory_event(pk: &P) -> Option<crate::state::InvEvent> {
+            use crate::state::InvEvent;
+            let item = super::item_from_v662;
+            match pk {
+                P::InventoryContentPacket(p) => Some(InvEvent::Content {
+                    container_id: p.inventory_id as i32,
+                    slots: p.slots.iter().map(item).collect(),
+                }),
+                P::InventorySlotPacket(p) => Some(InvEvent::Slot {
+                    container_id: p.container_id as i32,
+                    slot: p.slot,
+                    item: item(&p.item),
+                }),
+                P::MobEquipmentPacket(p) => Some(InvEvent::Equip {
+                    target_runtime_id: p.target_runtime_id.0,
+                    container_id: p.container_id.0 as i32,
+                    slot: p.slot as i32,
+                    selected_slot: p.selected_slot as i32,
+                    item: item(&p.item),
+                }),
+                _ => None,
+            }
+        }
+
+        /// 构造客户端→服务端的 MobEquipmentPacket（1.21 全系都是 v662 物品堆）。
+        fn make_mob_equipment(runtime_id: u64, slot: i8, item: &crate::state::InvItem) -> P {
+            use bedrock::protocol::v662::enums::ContainerID;
+            use bedrock::protocol::v662::packets::MobEquipmentPacket;
+            use bedrock::protocol::v662::types::{ActorRuntimeID, NetworkItemStackDescriptor};
+            let desc = if item.id == 0 || item.count == 0 {
+                NetworkItemStackDescriptor {
+                    id: 0,
+                    stack_size: None,
+                    aux_value: None,
+                    net_id_variant: None,
+                    block_runtime_id: None,
+                    user_data_buffer: None,
+                }
+            } else {
+                NetworkItemStackDescriptor {
+                    id: item.id,
+                    stack_size: Some(item.count),
+                    aux_value: Some(item.aux),
+                    net_id_variant: Some(if item.net_id != 0 { Some(item.net_id) } else { None }),
+                    block_runtime_id: Some(0),
+                    user_data_buffer: Some(Vec::new()),
+                }
+            };
+            P::MobEquipmentPacket(Box::new(MobEquipmentPacket::<P> {
+                target_runtime_id: ActorRuntimeID(runtime_id),
+                item: desc,
+                slot,
+                selected_slot: slot,
+                container_id: ContainerID::INVENTORY,
+            }))
+        }
+    };
+}
+
 /// v975：InventoryContent 还是 v748 老布局（v662 物品堆），槽位/手持换成了 V2。
 macro_rules! inv_impl_v975 {
     () => {
@@ -376,17 +502,44 @@ fn wire_action(action: crate::state::InvAction, new_fmt: bool) -> crate::state::
     }
 }
 
-fn put_slot_ref(out: &mut Vec<u8>, s: crate::state::SlotRef, new_fmt: bool) {
+/// ItemStackRequest 槽位引用（SlotRef）的线格式分三代：
+/// - `NoDynamic`：v662/v685/v686，没有 FullContainerName，只有 container + slot + raw_id；
+/// - `DynamicI32`：v712，FullContainerName.dynamic_id 是固定小端 i32（4 字节）；
+/// - `DynamicOpt`：v729+，FullContainerName.dynamic_id 是 Option<i32>（1 字节 0）。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum SlotRefFmt {
+    NoDynamic,
+    DynamicI32,
+    DynamicOpt,
+}
+
+fn put_slot_ref(
+    out: &mut Vec<u8>,
+    s: crate::state::SlotRef,
+    new_fmt: bool,
+    slot_fmt: SlotRefFmt,
+) {
     out.push(wire_container_id(s.container, s.slot, new_fmt) as u8);
-    out.push(0); // FullContainerName.dynamic_id = None
-    out.push(s.slot as u8);
     if new_fmt {
-        // v2168+：槽位 stack net id 改为固定小端 i32
+        // v2168+：FullContainerName.dynamic_id = None（1 字节），raw_id 固定小端 i32。
+        out.push(0);
+        out.push(s.slot as u8);
         out.extend_from_slice(&s.raw_id.to_le_bytes());
-    } else {
-        // 旧版（v712 布局）：zigzag varint
-        put_var_i32(out, s.raw_id);
+        return;
     }
+    match slot_fmt {
+        SlotRefFmt::NoDynamic => {}
+        SlotRefFmt::DynamicI32 => {
+            // v712：dynamic_id 是固定 i32，没有 Option 标记位，必须写 4 字节 0。
+            out.extend_from_slice(&0i32.to_le_bytes());
+        }
+        SlotRefFmt::DynamicOpt => {
+            out.push(0); // FullContainerName.dynamic_id = None
+        }
+    }
+    out.push(s.slot as u8);
+    // 旧版：槽位 raw_id 为 zigzag varint
+    put_var_i32(out, s.raw_id);
 }
 
 /// 手写 ItemStackRequestPacket 负载，避免依赖各版本库里的动作枚举编码细节。
@@ -400,6 +553,7 @@ fn encode_item_stack_request(
     request_id: i32,
     action: crate::state::InvAction,
     new_fmt: bool,
+    slot_fmt: SlotRefFmt,
 ) -> Vec<u8> {
     use crate::state::InvAction;
     let mut out = Vec::with_capacity(56);
@@ -418,19 +572,19 @@ fn encode_item_stack_request(
         InvAction::Take { amount, src, dst } => {
             push_action_type(&mut out, 0); // Take
             out.push(amount);
-            put_slot_ref(&mut out, src, new_fmt);
-            put_slot_ref(&mut out, dst, new_fmt);
+            put_slot_ref(&mut out, src, new_fmt, slot_fmt);
+            put_slot_ref(&mut out, dst, new_fmt, slot_fmt);
         }
         InvAction::Place { amount, src, dst } => {
             push_action_type(&mut out, 1); // Place
             out.push(amount);
-            put_slot_ref(&mut out, src, new_fmt);
-            put_slot_ref(&mut out, dst, new_fmt);
+            put_slot_ref(&mut out, src, new_fmt, slot_fmt);
+            put_slot_ref(&mut out, dst, new_fmt, slot_fmt);
         }
         InvAction::Swap { src, dst } => {
             push_action_type(&mut out, 2); // Swap
-            put_slot_ref(&mut out, src, new_fmt);
-            put_slot_ref(&mut out, dst, new_fmt);
+            put_slot_ref(&mut out, src, new_fmt, slot_fmt);
+            put_slot_ref(&mut out, dst, new_fmt, slot_fmt);
         }
     }
     put_var_u32(&mut out, 0); // strings_to_filter 为空
@@ -440,11 +594,12 @@ fn encode_item_stack_request(
 
 /// 生成发送 ItemStackRequestPacket 的函数。
 /// `$new_fmt`：v2168+ 动作要带 legacy 类型字节、槽位 raw_id 为小端 i32；
-/// 旧版（v712 布局）只有单个动作类型字节、raw_id 为 zigzag varint。
+/// 旧版只有单个动作类型字节、raw_id 为 zigzag varint，槽位格式由 `$slot_fmt` 决定。
 macro_rules! inv_send_impl {
-    ($new_fmt:expr) => {
+    ($new_fmt:expr, $slot_fmt:path) => {
         fn make_item_stack_request(request_id: i32, action: crate::state::InvAction) -> P {
-            let payload = super::encode_item_stack_request(request_id, action, $new_fmt);
+            let payload =
+                super::encode_item_stack_request(request_id, action, $new_fmt, $slot_fmt);
             P::Unknown(Box::new(bedrock::protocol::codec::UnknownPacket {
                 id: 147,
                 buf: payload.into_boxed_slice(),
@@ -519,6 +674,69 @@ macro_rules! inv_reply_old {
             }
             Some(out)
         }
+    };
+}
+
+/// 1.21 全系（v685~v898）的 ItemStackResponsePacket 解析：
+/// 用 v662 的响应结构（container_net_id 是裸 i8，没有 FullContainerName 包装）。
+macro_rules! inv_reply_v662 {
+    () => {
+        fn inv_response_ops(pk: &P) -> Option<Vec<crate::state::InvResponse>> {
+            use crate::state::{InvResponse, InvResponseContainer, InvResponseSlot};
+            let P::ItemStackResponsePacket(rp) = pk else {
+                return None;
+            };
+            let mut out = Vec::new();
+            for info in &rp.responses {
+                let (ok, containers) = match &info.result {
+                    bedrock::protocol::v662::enums::ItemStackNetResult::Success(cs) => {
+                        (true, cs.as_slice())
+                    }
+                    _ => (false, &[][..]),
+                };
+                let result = if ok {
+                    "Success".to_string()
+                } else {
+                    format!("{:?}", info.result)
+                };
+                let mut cs = Vec::new();
+                for c in containers {
+                    let container = match c.container_net_id {
+                        6 => 6,
+                        // 现代服务端用拆分容器回包：28=快捷栏、29=主背包，统一归并到本地 12。
+                        12 | 28 | 29 => 12,
+                        34 => 34,
+                        59 => 59,
+                        other => other,
+                    };
+                    let mut slots = Vec::new();
+                    for s in &c.slots {
+                        slots.push(InvResponseSlot {
+                            slot: s.requested_slot,
+                            count: s.amount,
+                            net_id: s.item_stack_net_id,
+                            durability_correction: s.durability_correction,
+                        });
+                    }
+                    cs.push(InvResponseContainer { container, slots });
+                }
+                out.push(InvResponse {
+                    ok,
+                    result,
+                    request_id: info.client_request_id,
+                    containers: cs,
+                });
+            }
+            Some(out)
+        }
+    };
+}
+
+/// 1.21.20~1.21.130（v712~v898）：响应容器改成 FullContainerName，
+/// 但 ContainerEnumName 从 v712 起一直是同一套（后续版本无改动）。
+macro_rules! inv_reply_v712 {
+    () => {
+        inv_reply_old!(bedrock::protocol::v712::enums::ContainerEnumName);
     };
 }
 
@@ -796,8 +1014,61 @@ macro_rules! version_mod {
                     mouse_position: None,
                 }))
             }
+            /// 请求打开玩家背包界面（v898 布局，带 mouse_position 字段）。
+            fn make_open_inventory(runtime_id: u64) -> P {
+                use bedrock::protocol::v662::types::ActorRuntimeID;
+                use bedrock::protocol::v898::packets::{InteractPacket, InteractPacketAction};
+                P::InteractPacket(Box::new(InteractPacket::<P> {
+                    action: InteractPacketAction::OpenInventory,
+                    target_runtime_id: ActorRuntimeID(runtime_id),
+                    mouse_position: None,
+                }))
+            }
+            /// 构造 ServerBoundLoadingScreenPacket（1=开始加载 / 2=结束加载）。
+            fn make_loading_screen(start: bool) -> Option<P> {
+                use bedrock::protocol::v712::packets::{
+                    ServerBoundLoadingScreenPacket, ServerBoundLoadingScreenPacketType,
+                };
+                Some(P::ServerBoundLoadingScreenPacket(Box::new(
+                    ServerBoundLoadingScreenPacket {
+                        packet_type: if start {
+                            ServerBoundLoadingScreenPacketType::StartLoadingScreen
+                        } else {
+                            ServerBoundLoadingScreenPacketType::EndLoadingScreen
+                        },
+                        loading_screen_id: None,
+                    },
+                )))
+            }
+            /// v2168+ PlayerLocationPacket：外层有 target_entity_id，坐标在 update 里。
+            fn player_location_of(pk: &P) -> Option<(i64, (f64, f64, f64))> {
+                let P::PlayerLocationPacket(pl) = pk else {
+                    return None;
+                };
+                player_location_op(pl.as_ref())
+            }
+            /// 从 ItemComponentPacket 提取 (runtime_id, 物品名)；旧协议被 A 类补丁吞成
+            /// Unknown(id=162) 时不会走到这里。
+            fn item_component_names(pk: &P) -> Option<Vec<(i32, String)>> {
+                let P::ItemComponentPacket(ic) = pk else {
+                    return None;
+                };
+                Some(
+                    ic.items
+                        .iter()
+                        .map(|e| {
+                            let n = e
+                                .component_item_name
+                                .strip_prefix("minecraft:")
+                                .unwrap_or(&e.component_item_name)
+                                .to_string();
+                            (e.runtime_id as i32, n)
+                        })
+                        .collect(),
+                )
+            }
             inv_impl_v2_new!();
-            inv_send_impl!(true);
+            inv_send_impl!(true, super::SlotRefFmt::DynamicOpt);
             $reply!($cname);
             include!("bedrock_core.rs");
         }
@@ -1009,9 +1280,541 @@ macro_rules! version_mod_old {
                     mouse_position: None,
                 }))
             }
+            /// 请求打开玩家背包界面（v898 布局）。
+            fn make_open_inventory(runtime_id: u64) -> P {
+                use bedrock::protocol::v662::types::ActorRuntimeID;
+                use bedrock::protocol::v898::packets::{InteractPacket, InteractPacketAction};
+                P::InteractPacket(Box::new(InteractPacket::<P> {
+                    action: InteractPacketAction::OpenInventory,
+                    target_runtime_id: ActorRuntimeID(runtime_id),
+                    mouse_position: None,
+                }))
+            }
+            /// 构造 ServerBoundLoadingScreenPacket（1=开始加载 / 2=结束加载）。
+            fn make_loading_screen(start: bool) -> Option<P> {
+                use bedrock::protocol::v712::packets::{
+                    ServerBoundLoadingScreenPacket, ServerBoundLoadingScreenPacketType,
+                };
+                Some(P::ServerBoundLoadingScreenPacket(Box::new(
+                    ServerBoundLoadingScreenPacket {
+                        packet_type: if start {
+                            ServerBoundLoadingScreenPacketType::StartLoadingScreen
+                        } else {
+                            ServerBoundLoadingScreenPacketType::EndLoadingScreen
+                        },
+                        loading_screen_id: None,
+                    },
+                )))
+            }
+            /// v800 布局的 PlayerLocationPacket（外层无 target_entity_id）。
+            fn player_location_of(pk: &P) -> Option<(i64, (f64, f64, f64))> {
+                let P::PlayerLocationPacket(pl) = pk else {
+                    return None;
+                };
+                player_location_op(pl.as_ref())
+            }
+            /// 从 ItemComponentPacket 提取 (runtime_id, 物品名)。
+            fn item_component_names(pk: &P) -> Option<Vec<(i32, String)>> {
+                let P::ItemComponentPacket(ic) = pk else {
+                    return None;
+                };
+                Some(
+                    ic.items
+                        .iter()
+                        .map(|e| {
+                            let n = e
+                                .component_item_name
+                                .strip_prefix("minecraft:")
+                                .unwrap_or(&e.component_item_name)
+                                .to_string();
+                            (e.runtime_id as i32, n)
+                        })
+                        .collect(),
+                )
+            }
             $inv!();
-            inv_send_impl!(false);
+            inv_send_impl!(false, super::SlotRefFmt::DynamicOpt);
             inv_reply_old!($cname);
+            include!("bedrock_core.rs");
+        }
+    };
+}
+
+/// 1.21 系列 PlayerAuthInputPacket 构造（按协议时代分三种布局）：
+/// - early：v662 布局（u64 flags、vr_gaze_direction，无 interact_rotation/camera）；
+/// - v748：v748 布局（u64 flags、interact_rotation、camera_orientation）；
+/// - v766：v766 布局（u128 flags、raw_move_vector，与 1.26.0~1.26.30 相同）。
+macro_rules! make_auth_input_121 {
+    (early, $tick:ident, $pos:ident, $rot:ident, $teleported:ident, $loaded:ident, $fix:ident) => {{
+        use bedrock::protocol::v662::enums::{InputMode, NewInteractionModel};
+        use bedrock::protocol::v662::packets::{ClientPlayMode, PlayerAuthInputPacket};
+        let flags: u64 = if $fix && $teleported { 1u64 << 37 } else { 0 };
+        let velocity = if $teleported {
+            (0.0, 0.0, 0.0)
+        } else if $fix {
+            (0.0, -0.0784, 0.0)
+        } else {
+            (0.0, 0.0, 0.0)
+        };
+        P::PlayerAuthInputPacket(Box::new(PlayerAuthInputPacket::<P> {
+            player_rotation: $rot,
+            player_position: $pos,
+            move_vector: (0.0, 0.0),
+            player_head_rotation: $rot.1,
+            input_data: flags,
+            input_mode: InputMode::Touch,
+            play_mode: if $fix && $loaded {
+                ClientPlayMode::Screen
+            } else {
+                ClientPlayMode::Normal
+            },
+            new_interaction_model: if $fix {
+                NewInteractionModel::Touch
+            } else {
+                NewInteractionModel::Crosshair
+            },
+            vr_gaze_direction: None,
+            client_tick: $tick,
+            velocity,
+            item_use_transaction: None,
+            item_stack_request: None,
+            player_block_actions: None,
+            client_predicted_vehicle: None,
+            analog_move_vector: (0.0, 0.0),
+        }))
+    }};
+    (v748, $tick:ident, $pos:ident, $rot:ident, $teleported:ident, $loaded:ident, $fix:ident) => {{
+        use bedrock::protocol::v662::enums::{InputMode, NewInteractionModel};
+        use bedrock::protocol::v748::packets::{ClientPlayMode, PlayerAuthInputPacket};
+        let flags: u64 = if $fix && $teleported { 1u64 << 37 } else { 0 };
+        let velocity = if $teleported {
+            (0.0, 0.0, 0.0)
+        } else if $fix {
+            (0.0, -0.0784, 0.0)
+        } else {
+            (0.0, 0.0, 0.0)
+        };
+        P::PlayerAuthInputPacket(Box::new(PlayerAuthInputPacket::<P> {
+            player_rotation: $rot,
+            player_position: $pos,
+            move_vector: (0.0, 0.0),
+            player_head_rotation: $rot.1,
+            input_data: flags,
+            input_mode: InputMode::Touch,
+            play_mode: if $fix && $loaded {
+                ClientPlayMode::Screen
+            } else {
+                ClientPlayMode::Normal
+            },
+            new_interaction_model: if $fix {
+                NewInteractionModel::Touch
+            } else {
+                NewInteractionModel::Crosshair
+            },
+            interact_rotation: $rot,
+            client_tick: $tick,
+            velocity,
+            item_use_transaction: None,
+            item_stack_request: None,
+            player_block_actions: None,
+            client_predicted_vehicle: None,
+            analog_move_vector: (0.0, 0.0),
+            camera_orientation: if $fix {
+                super::camera_orientation($rot)
+            } else {
+                (0.0, 0.0, 0.0)
+            },
+        }))
+    }};
+    (v766, $tick:ident, $pos:ident, $rot:ident, $teleported:ident, $loaded:ident, $fix:ident) => {{
+        use bedrock::protocol::v662::enums::{InputMode, NewInteractionModel};
+        use bedrock::protocol::v766::packets::{ClientPlayMode, PlayerAuthInputPacket};
+        let flags: u128 = if $fix {
+            (1u128 << 48)
+                | (1u128 << 50)
+                | if $teleported { 1u128 << 37 } else { 0 }
+        } else {
+            0
+        };
+        let velocity = if $teleported {
+            (0.0, 0.0, 0.0)
+        } else if $fix {
+            (0.0, -0.0784, 0.0)
+        } else {
+            (0.0, 0.0, 0.0)
+        };
+        P::PlayerAuthInputPacket(Box::new(PlayerAuthInputPacket::<P> {
+            player_rotation: $rot,
+            player_position: $pos,
+            move_vector: (0.0, 0.0),
+            player_head_rotation: $rot.1,
+            input_data: flags,
+            input_mode: InputMode::Touch,
+            play_mode: if $fix && $loaded {
+                ClientPlayMode::Screen
+            } else {
+                ClientPlayMode::Normal
+            },
+            new_interaction_model: if $fix {
+                NewInteractionModel::Touch
+            } else {
+                NewInteractionModel::Crosshair
+            },
+            interact_rotation: $rot,
+            client_tick: $tick,
+            velocity,
+            item_use_transaction: None,
+            item_stack_request: None,
+            player_block_actions: None,
+            client_predicted_vehicle: None,
+            analog_move_vector: (0.0, 0.0),
+            camera_orientation: if $fix {
+                super::camera_orientation($rot)
+            } else {
+                (0.0, 0.0, 0.0)
+            },
+            raw_move_vector: (0.0, 0.0),
+        }))
+    }};
+}
+
+/// 1.21 聊天包 typeof：v685 与 v898 的 TextPacket 只差 filtered_message 类型
+/// （String vs Option<String>），枚举变体一致。
+macro_rules! make_chat_121 {
+    ($pkt_ver:ident, $enum_ver:ident, $filtered:expr, $text:expr) => {{
+        use bedrock::protocol::$enum_ver::enums::TextPacketType as T;
+        P::TextPacket(Box::new(
+            bedrock::protocol::$pkt_ver::packets::TextPacket::<P> {
+                localize: false,
+                message_type: T::Chat {
+                    player_name: String::new(),
+                    message: $text.to_string(),
+                },
+                sender_xuid: String::new(),
+                platform_id: String::new(),
+                filtered_message: $filtered,
+            },
+        ))
+    }};
+}
+
+/// 1.21 指令请求：v662~v859 是旧 OriginData（无 player_id、version 为 i32）；
+/// v898（1.21.130）改成字符串 origin 与 version，与 1.26 相同。
+macro_rules! make_command_121 {
+    (v662, $command:expr, $player_id:expr) => {{
+        let _ = $player_id;
+        use bedrock::protocol::v662::enums::CommandOriginType;
+        use bedrock::protocol::v662::packets::CommandRequestPacket;
+        use bedrock::protocol::v662::types::CommandOriginData;
+        P::CommandRequestPacket(Box::new(CommandRequestPacket::<P> {
+            command: $command.to_string(),
+            command_origin: CommandOriginData::<P> {
+                command_type: CommandOriginType::Player,
+                command_uuid: uuid::Uuid::new_v4(),
+                request_id: String::new(),
+            },
+            internal: false,
+            version: 0,
+        }))
+    }};
+    (v898, $command:expr, $player_id:expr) => {{
+        use bedrock::protocol::v898::enums::CommandOriginType;
+        use bedrock::protocol::v898::packets::CommandRequestPacket;
+        use bedrock::protocol::v898::types::CommandOriginData;
+        P::CommandRequestPacket(Box::new(CommandRequestPacket::<P> {
+            command: $command.to_string(),
+            command_origin: CommandOriginData::<P> {
+                command_type: CommandOriginType::Player,
+                command_uuid: uuid::Uuid::new_v4(),
+                request_id: String::new(),
+                player_id: $player_id,
+            },
+            internal: false,
+            version: String::new(),
+        }))
+    }};
+}
+
+/// 1.21 Interact 动作值 4（MouseOverEntity / InteractUpdate）：v662~v859 是带 3 个
+/// 坐标的旧布局；v898（1.21.130）改成无坐标 + mouse_position Option。
+macro_rules! make_mouse_over_121 {
+    (v662) => {{
+        use bedrock::protocol::v662::packets::{InteractAction, InteractPacket};
+        use bedrock::protocol::v662::types::ActorRuntimeID;
+        P::InteractPacket(Box::new(InteractPacket::<P> {
+            action: InteractAction::InteractUpdate {
+                position_x: 0.0,
+                position_y: 0.0,
+                position_z: 0.0,
+            },
+            target_runtime_id: ActorRuntimeID(0),
+        }))
+    }};
+    (v898) => {{
+        use bedrock::protocol::v662::types::ActorRuntimeID;
+        use bedrock::protocol::v898::packets::{InteractPacket, InteractPacketAction};
+        P::InteractPacket(Box::new(InteractPacket::<P> {
+            action: InteractPacketAction::InteractUpdate,
+            target_runtime_id: ActorRuntimeID(0),
+            mouse_position: None,
+        }))
+    }};
+}
+
+macro_rules! make_open_inventory_121 {
+    (v662, $runtime_id:expr) => {{
+        use bedrock::protocol::v662::packets::{InteractAction, InteractPacket};
+        use bedrock::protocol::v662::types::ActorRuntimeID;
+        P::InteractPacket(Box::new(InteractPacket::<P> {
+            action: InteractAction::OpenInventory,
+            target_runtime_id: ActorRuntimeID($runtime_id),
+        }))
+    }};
+    (v898, $runtime_id:expr) => {{
+        use bedrock::protocol::v662::types::ActorRuntimeID;
+        use bedrock::protocol::v898::packets::{InteractPacket, InteractPacketAction};
+        P::InteractPacket(Box::new(InteractPacket::<P> {
+            action: InteractPacketAction::OpenInventory,
+            target_runtime_id: ActorRuntimeID($runtime_id),
+            mouse_position: None,
+        }))
+    }};
+}
+
+/// 1.21.0~1.21.2 还没有 ServerBoundLoadingScreenPacket，修复模式跳过该包。
+macro_rules! make_loading_screen_121 {
+    (no, $start:expr) => {{
+        let _ = $start;
+        None
+    }};
+    (yes, $start:expr) => {{
+        use bedrock::protocol::v712::packets::{
+            ServerBoundLoadingScreenPacket, ServerBoundLoadingScreenPacketType,
+        };
+        Some(P::ServerBoundLoadingScreenPacket(Box::new(
+            ServerBoundLoadingScreenPacket {
+                packet_type: if $start {
+                    ServerBoundLoadingScreenPacketType::StartLoadingScreen
+                } else {
+                    ServerBoundLoadingScreenPacketType::EndLoadingScreen
+                },
+                loading_screen_id: None,
+            },
+        )))
+    }};
+}
+
+/// 1.21.0~1.21.70 还没有 PlayerLocationPacket，直接忽略。
+macro_rules! player_location_121 {
+    (none) => {
+        fn player_location_of(_pk: &P) -> Option<(i64, (f64, f64, f64))> {
+            None
+        }
+    };
+    (v800) => {
+        fn player_location_of(pk: &P) -> Option<(i64, (f64, f64, f64))> {
+            let P::PlayerLocationPacket(pl) = pk else {
+                return None;
+            };
+            use bedrock::protocol::v800::packets::PlayerLocationType;
+            if let PlayerLocationType::Coordinates {
+                target_entity_id,
+                position,
+            } = &pl.update
+            {
+                Some((
+                    *target_entity_id,
+                    (position.0 as f64, position.1 as f64, position.2 as f64),
+                ))
+            } else {
+                None
+            }
+        }
+    };
+}
+
+/// 1.21.0~1.21.50 的 ItemComponentPacket 只有名称+NBT（没有 runtime_id），
+/// 无法建立 runtime_id→名称映射，直接忽略；1.21.60+ 带 runtime_id，可正常映射。
+macro_rules! item_component_names_121 {
+    (ignore) => {
+        fn item_component_names(_pk: &P) -> Option<Vec<(i32, String)>> {
+            None
+        }
+    };
+    (with_id) => {
+        fn item_component_names(pk: &P) -> Option<Vec<(i32, String)>> {
+            let P::ItemComponentPacket(ic) = pk else {
+                return None;
+            };
+            Some(
+                ic.items
+                    .iter()
+                    .map(|e| {
+                        let n = e
+                            .component_item_name
+                            .strip_prefix("minecraft:")
+                            .unwrap_or(&e.component_item_name)
+                            .to_string();
+                        (e.runtime_id as i32, n)
+                    })
+                    .collect(),
+            )
+        }
+    };
+}
+
+/// 1.21 全系（v685~v898）版本模块。与 1.26 的差异集中在：
+/// - PlayerAuthInput 三种布局（early/v748/v766）；
+/// - 聊天/指令/Interact 在 1.21.130(v898) 与更早版本之间的布局分界；
+/// - 1.21.20(v712) ItemStackRequest 槽位引用 dynamic_id 为固定 i32；
+/// - 1.21.0~1.21.2 没有 PlayerLocation/LoadingScreen 包；
+/// - 1.21.0~1.21.50 物品注册表不带 runtime_id。
+macro_rules! version_mod_121 {
+    (
+        $mod:ident, $proto:ident,
+        auth: $auth:ident,
+        text_pkt: $text_pkt:ident,
+        text_enum: $text_enum:ident,
+        filtered: $filtered:expr,
+        cmd: $cmd:ident,
+        interact: $interact:ident,
+        player_list: $pl:ident,
+        container: $cname:path,
+        location: $loc:ident,
+        loading: $loading:ident,
+        inventory: $inv:ident,
+        slot_fmt: $slot_fmt:path,
+        reply: $reply:ident,
+        item_reg: $item_reg:ident
+    ) => {
+        mod $mod {
+            type P = bedrock::protocol::$proto;
+
+            fn make_auth_input(
+                tick: u64,
+                pos: (f32, f32, f32),
+                rot: (f32, f32),
+                teleported: bool,
+                loaded: bool,
+                fix: bool,
+            ) -> P {
+                make_auth_input_121!($auth, tick, pos, rot, teleported, loaded, fix)
+            }
+
+            /// 从 TextPacket 的 message_type 提取一行可读聊天文本（不屏蔽）。
+            fn chat_raw(
+                tp: &bedrock::protocol::$text_pkt::packets::TextPacket<P>,
+            ) -> Option<String> {
+                use bedrock::protocol::$text_enum::enums::TextPacketType as T;
+                let line = match &tp.message_type {
+                    T::Raw(s) => s.clone(),
+                    T::Chat { player_name, message } => format!("{player_name}: {message}"),
+                    T::Translate { message, parameter_list } => {
+                        super::translate_line(message, parameter_list)
+                    }
+                    T::Popup { message, parameter_list } => {
+                        super::translate_line(message, parameter_list)
+                    }
+                    T::JukeboxPopup { message, parameter_list } => {
+                        super::translate_line(message, parameter_list)
+                    }
+                    T::Tip(s) => s.clone(),
+                    T::SystemMessage(s) => s.clone(),
+                    T::Whisper { player_name, message } => format!("{player_name}: {message}"),
+                    T::Announcement { player_name, message } => {
+                        format!("{player_name}: {message}")
+                    }
+                    T::TextObjectWhisper(s) | T::TextObject(s) | T::TextObjectAnnouncement(s) => {
+                        s.clone()
+                    }
+                };
+                let line = super::strip_color(&line).trim().to_string();
+                if line.is_empty() { None } else { Some(line) }
+            }
+
+            fn chat_line(
+                tp: &bedrock::protocol::$text_pkt::packets::TextPacket<P>,
+            ) -> Option<String> {
+                let line = chat_raw(tp)?;
+                if line.contains("正在领地") { None } else { Some(line) }
+            }
+
+            fn make_chat_packet(text: &str) -> P {
+                make_chat_121!($text_pkt, $text_enum, $filtered, text)
+            }
+
+            fn make_command_packet(command: &str, player_unique_id: i64) -> P {
+                make_command_121!($cmd, command, player_unique_id)
+            }
+
+            /// 1.21 的 PlayerListPacket 在 v685~v786 是 v662 布局、v800~v898 是 v800 布局，
+            /// 两者都是 Add/Remove 枚举且字段一致。
+            fn player_list_ops(pk: &P) -> (Vec<(i64, String, String)>, Vec<String>) {
+                use bedrock::protocol::$pl::packets::PlayerListPacket;
+                let mut adds = Vec::new();
+                let mut removes = Vec::new();
+                if let P::PlayerListPacket(pl) = pk {
+                    match pl.as_ref() {
+                        PlayerListPacket::Add { add_player_list, .. } => {
+                            for e in add_player_list {
+                                adds.push((
+                                    e.target_actor_id.0,
+                                    e.player_name.clone(),
+                                    format!("{:?}", e.uuid),
+                                ));
+                            }
+                        }
+                        PlayerListPacket::Remove { remove_player_list } => {
+                            for uuid in remove_player_list {
+                                removes.push(format!("{uuid:?}"));
+                            }
+                        }
+                    }
+                }
+                (adds, removes)
+            }
+
+            fn make_rp_downloading_finished() -> P {
+                use bedrock::protocol::v662::enums::ResourcePackResponse;
+                use bedrock::protocol::v662::packets::ResourcePackClientResponsePacket;
+                P::ResourcePackClientResponsePacket(Box::new(
+                    ResourcePackClientResponsePacket::<P> {
+                        response: ResourcePackResponse::DownloadingFinished,
+                        downloading_packs: Vec::new(),
+                    },
+                ))
+            }
+
+            fn make_rp_stack_finished() -> P {
+                use bedrock::protocol::v662::enums::ResourcePackResponse;
+                use bedrock::protocol::v662::packets::ResourcePackClientResponsePacket;
+                P::ResourcePackClientResponsePacket(Box::new(
+                    ResourcePackClientResponsePacket::<P> {
+                        response: ResourcePackResponse::ResourcePackStackFinished,
+                        downloading_packs: Vec::new(),
+                    },
+                ))
+            }
+
+            player_location_121!($loc);
+
+            fn make_mouse_over_nothing() -> P {
+                make_mouse_over_121!($interact)
+            }
+
+            fn make_open_inventory(runtime_id: u64) -> P {
+                make_open_inventory_121!($interact, runtime_id)
+            }
+
+            fn make_loading_screen(start: bool) -> Option<P> {
+                make_loading_screen_121!($loading, start)
+            }
+
+            item_component_names_121!($item_reg);
+
+            $inv!();
+            inv_send_impl!(false, $slot_fmt);
+            $reply!();
             include!("bedrock_core.rs");
         }
     };
@@ -1085,6 +1888,179 @@ version_mod_old!(
     inv_impl_v2_old,
     bedrock::protocol::v944::enums::ContainerEnumName,
     bedrock::protocol::v712::enums::ItemStackRequestActionType
+);
+
+// ===== 1.21 全系（1.21.0 ~ 1.21.130，协议 685 ~ 898）=====
+// 版本分界摘要（详见维护者完全指南）：
+// - PlayerAuthInput：685~729 用 v662 布局，748 用 v748，766+ 用 v766；
+// - 聊天/指令/Interact：685~859 用旧布局，898（1.21.130）与 1.26 相同；
+// - ItemStackRequest 槽位引用：685/686 无 dynamic_id，712 固定 i32，729+ Option<i32>；
+// - 资源包响应/背包/物品堆全系沿用 v662 布局；PlayerList 800+ 切 v800；
+// - PlayerLocation 800+ 才有；LoadingScreen 712+ 才有；物品注册表 776+ 才有 runtime_id。
+version_mod_121!(
+    v685, V685,
+    auth: early,
+    text_pkt: v685, text_enum: v662, filtered: String::new(),
+    cmd: v662, interact: v662, player_list: v662,
+    container: bedrock::protocol::v662::enums::ContainerEnumName,
+    location: none, loading: no,
+    inventory: inv_impl_121_wrap,
+    slot_fmt: super::SlotRefFmt::NoDynamic,
+    reply: inv_reply_v662, item_reg: ignore
+);
+version_mod_121!(
+    v686, V686,
+    auth: early,
+    text_pkt: v685, text_enum: v662, filtered: String::new(),
+    cmd: v662, interact: v662, player_list: v662,
+    container: bedrock::protocol::v662::enums::ContainerEnumName,
+    location: none, loading: no,
+    inventory: inv_impl_121_wrap,
+    slot_fmt: super::SlotRefFmt::NoDynamic,
+    reply: inv_reply_v662, item_reg: ignore
+);
+version_mod_121!(
+    v712, V712,
+    auth: early,
+    text_pkt: v685, text_enum: v662, filtered: String::new(),
+    cmd: v662, interact: v662, player_list: v662,
+    container: bedrock::protocol::v712::enums::ContainerEnumName,
+    location: none, loading: yes,
+    inventory: inv_impl_121_v712,
+    slot_fmt: super::SlotRefFmt::DynamicI32,
+    reply: inv_reply_v712, item_reg: ignore
+);
+version_mod_121!(
+    v729, V729,
+    auth: early,
+    text_pkt: v685, text_enum: v662, filtered: String::new(),
+    cmd: v662, interact: v662, player_list: v662,
+    container: bedrock::protocol::v712::enums::ContainerEnumName,
+    location: none, loading: yes,
+    inventory: inv_impl_v662,
+    slot_fmt: super::SlotRefFmt::DynamicOpt,
+    reply: inv_reply_v712, item_reg: ignore
+);
+version_mod_121!(
+    v748, V748,
+    auth: v748,
+    text_pkt: v685, text_enum: v662, filtered: String::new(),
+    cmd: v662, interact: v662, player_list: v662,
+    container: bedrock::protocol::v712::enums::ContainerEnumName,
+    location: none, loading: yes,
+    inventory: inv_impl_v662,
+    slot_fmt: super::SlotRefFmt::DynamicOpt,
+    reply: inv_reply_v712, item_reg: ignore
+);
+version_mod_121!(
+    v766, V766,
+    auth: v766,
+    text_pkt: v685, text_enum: v662, filtered: String::new(),
+    cmd: v662, interact: v662, player_list: v662,
+    container: bedrock::protocol::v712::enums::ContainerEnumName,
+    location: none, loading: yes,
+    inventory: inv_impl_v662,
+    slot_fmt: super::SlotRefFmt::DynamicOpt,
+    reply: inv_reply_v712, item_reg: ignore
+);
+version_mod_121!(
+    v776, V776,
+    auth: v766,
+    text_pkt: v685, text_enum: v662, filtered: String::new(),
+    cmd: v662, interact: v662, player_list: v662,
+    container: bedrock::protocol::v712::enums::ContainerEnumName,
+    location: none, loading: yes,
+    inventory: inv_impl_v662,
+    slot_fmt: super::SlotRefFmt::DynamicOpt,
+    reply: inv_reply_v712, item_reg: with_id
+);
+version_mod_121!(
+    v786, V786,
+    auth: v766,
+    text_pkt: v685, text_enum: v662, filtered: String::new(),
+    cmd: v662, interact: v662, player_list: v662,
+    container: bedrock::protocol::v712::enums::ContainerEnumName,
+    location: none, loading: yes,
+    inventory: inv_impl_v662,
+    slot_fmt: super::SlotRefFmt::DynamicOpt,
+    reply: inv_reply_v712, item_reg: with_id
+);
+version_mod_121!(
+    v800, V800,
+    auth: v766,
+    text_pkt: v685, text_enum: v662, filtered: String::new(),
+    cmd: v662, interact: v662, player_list: v800,
+    container: bedrock::protocol::v712::enums::ContainerEnumName,
+    location: v800, loading: yes,
+    inventory: inv_impl_v662,
+    slot_fmt: super::SlotRefFmt::DynamicOpt,
+    reply: inv_reply_v712, item_reg: with_id
+);
+version_mod_121!(
+    v818, V818,
+    auth: v766,
+    text_pkt: v685, text_enum: v662, filtered: String::new(),
+    cmd: v662, interact: v662, player_list: v800,
+    container: bedrock::protocol::v712::enums::ContainerEnumName,
+    location: v800, loading: yes,
+    inventory: inv_impl_v662,
+    slot_fmt: super::SlotRefFmt::DynamicOpt,
+    reply: inv_reply_v712, item_reg: with_id
+);
+version_mod_121!(
+    v819, V819,
+    auth: v766,
+    text_pkt: v685, text_enum: v662, filtered: String::new(),
+    cmd: v662, interact: v662, player_list: v800,
+    container: bedrock::protocol::v712::enums::ContainerEnumName,
+    location: v800, loading: yes,
+    inventory: inv_impl_v662,
+    slot_fmt: super::SlotRefFmt::DynamicOpt,
+    reply: inv_reply_v712, item_reg: with_id
+);
+version_mod_121!(
+    v827, V827,
+    auth: v766,
+    text_pkt: v685, text_enum: v662, filtered: String::new(),
+    cmd: v662, interact: v662, player_list: v800,
+    container: bedrock::protocol::v712::enums::ContainerEnumName,
+    location: v800, loading: yes,
+    inventory: inv_impl_v662,
+    slot_fmt: super::SlotRefFmt::DynamicOpt,
+    reply: inv_reply_v712, item_reg: with_id
+);
+version_mod_121!(
+    v844, V844,
+    auth: v766,
+    text_pkt: v685, text_enum: v662, filtered: String::new(),
+    cmd: v662, interact: v662, player_list: v800,
+    container: bedrock::protocol::v712::enums::ContainerEnumName,
+    location: v800, loading: yes,
+    inventory: inv_impl_v662,
+    slot_fmt: super::SlotRefFmt::DynamicOpt,
+    reply: inv_reply_v712, item_reg: with_id
+);
+version_mod_121!(
+    v859, V859,
+    auth: v766,
+    text_pkt: v685, text_enum: v662, filtered: String::new(),
+    cmd: v662, interact: v662, player_list: v800,
+    container: bedrock::protocol::v712::enums::ContainerEnumName,
+    location: v800, loading: yes,
+    inventory: inv_impl_v662,
+    slot_fmt: super::SlotRefFmt::DynamicOpt,
+    reply: inv_reply_v712, item_reg: with_id
+);
+version_mod_121!(
+    v898, V898,
+    auth: v766,
+    text_pkt: v898, text_enum: v898, filtered: None,
+    cmd: v898, interact: v898, player_list: v800,
+    container: bedrock::protocol::v712::enums::ContainerEnumName,
+    location: v800, loading: yes,
+    inventory: inv_impl_v662,
+    slot_fmt: super::SlotRefFmt::DynamicOpt,
+    reply: inv_reply_v712, item_reg: with_id
 );
 
 version_mod!(v2168, V2168, |tick, pos, rot, teleported, loaded, fix| {
@@ -1344,6 +2320,21 @@ async fn dispatch_once(
     net_https: Option<bool>,
 ) -> Result<(), String> {
     match protocol {
+        685 => v685::run_once(name, host, port, auth, rx, net_https).await.map_err(|e| e.to_string()),
+        686 => v686::run_once(name, host, port, auth, rx, net_https).await.map_err(|e| e.to_string()),
+        712 => v712::run_once(name, host, port, auth, rx, net_https).await.map_err(|e| e.to_string()),
+        729 => v729::run_once(name, host, port, auth, rx, net_https).await.map_err(|e| e.to_string()),
+        748 => v748::run_once(name, host, port, auth, rx, net_https).await.map_err(|e| e.to_string()),
+        766 => v766::run_once(name, host, port, auth, rx, net_https).await.map_err(|e| e.to_string()),
+        776 => v776::run_once(name, host, port, auth, rx, net_https).await.map_err(|e| e.to_string()),
+        786 => v786::run_once(name, host, port, auth, rx, net_https).await.map_err(|e| e.to_string()),
+        800 => v800::run_once(name, host, port, auth, rx, net_https).await.map_err(|e| e.to_string()),
+        818 => v818::run_once(name, host, port, auth, rx, net_https).await.map_err(|e| e.to_string()),
+        819 => v819::run_once(name, host, port, auth, rx, net_https).await.map_err(|e| e.to_string()),
+        827 => v827::run_once(name, host, port, auth, rx, net_https).await.map_err(|e| e.to_string()),
+        844 => v844::run_once(name, host, port, auth, rx, net_https).await.map_err(|e| e.to_string()),
+        859 => v859::run_once(name, host, port, auth, rx, net_https).await.map_err(|e| e.to_string()),
+        898 => v898::run_once(name, host, port, auth, rx, net_https).await.map_err(|e| e.to_string()),
         924 => v924::run_once(name, host, port, auth, rx, net_https).await.map_err(|e| e.to_string()),
         944 => v944::run_once(name, host, port, auth, rx, net_https).await.map_err(|e| e.to_string()),
         975 => v975::run_once(name, host, port, auth, rx, net_https).await.map_err(|e| e.to_string()),
@@ -1457,7 +2448,10 @@ fn upgrade_candidates(name: &str, host: &str, port: u16) -> Vec<u32> {
     if let Some(p) = state::peer_protocol_for(name, host, port) {
         out.push(p);
     }
-    for p in [2259u32, 2225, 2193, 2169, 2168] {
+    for p in [
+        2259u32, 2225, 2193, 2169, 2168, 1001, 975, 944, 924, 898, 859, 844, 827, 819, 818,
+        800, 786, 776, 766, 748, 729, 712, 686, 685,
+    ] {
         if !out.contains(&p) {
             out.push(p);
         }
@@ -1482,7 +2476,32 @@ pub fn spawn(
 ) {
     rt.spawn(async move {
         let mut proto = state::proto_override_for(&name).unwrap_or(protocol);
-        if !matches!(proto, 924 | 944 | 975 | 1001 | 2168 | 2169 | 2193 | 2225 | 2259) {
+        if !matches!(
+            proto,
+            685 | 686
+                | 712
+                | 729
+                | 748
+                | 766
+                | 776
+                | 786
+                | 800
+                | 818
+                | 819
+                | 827
+                | 844
+                | 859
+                | 898
+                | 924
+                | 944
+                | 975
+                | 1001
+                | 2168
+                | 2169
+                | 2193
+                | 2225
+                | 2259
+        ) {
             state::set_status(&name, Status::Error);
             state::log(&name, format!("Protocol {proto} kernel not enabled yet"));
             drop(rx);
@@ -1533,7 +2552,29 @@ pub fn spawn(
                         if let Some(p) = probe.protocol {
                             let supported = matches!(
                                 p,
-                                924 | 944 | 975 | 1001 | 2168 | 2169 | 2193 | 2225 | 2259
+                                685 | 686
+                                    | 712
+                                    | 729
+                                    | 748
+                                    | 766
+                                    | 776
+                                    | 786
+                                    | 800
+                                    | 818
+                                    | 819
+                                    | 827
+                                    | 844
+                                    | 859
+                                    | 898
+                                    | 924
+                                    | 944
+                                    | 975
+                                    | 1001
+                                    | 2168
+                                    | 2169
+                                    | 2193
+                                    | 2225
+                                    | 2259
                             );
                             if supported {
                                 server_proto = Some(p);
@@ -1734,7 +2775,7 @@ pub fn spawn(
 
 #[cfg(test)]
 mod enc_tests {
-    use super::encode_item_stack_request;
+    use super::{encode_item_stack_request, SlotRefFmt};
     use crate::state::{InvAction, SlotRef};
 
     fn take_action() -> InvAction {
@@ -1748,7 +2789,7 @@ mod enc_tests {
     #[test]
     fn old_protocol_take_bytes() {
         // v924/v944/v975/v1001：动作类型 1 字节、槽位 raw_id 为 zigzag varint。
-        let p = encode_item_stack_request(-1, take_action(), false);
+        let p = encode_item_stack_request(-1, take_action(), false, SlotRefFmt::DynamicOpt);
         assert_eq!(
             p,
             vec![
@@ -1769,7 +2810,7 @@ mod enc_tests {
     fn new_protocol_take_bytes() {
         // v2168+：动作类型 = variant varint + legacy 字节，槽位 raw_id 为 LE i32；
         // 玩家背包按槽位拆成 HotbarContainer(28) / InventoryContainer(29)（槽24→29）。
-        let p = encode_item_stack_request(-1, take_action(), true);
+        let p = encode_item_stack_request(-1, take_action(), true, SlotRefFmt::DynamicOpt);
         assert_eq!(
             p,
             vec![
@@ -1787,12 +2828,42 @@ mod enc_tests {
     }
 
     #[test]
+    fn v685_v686_no_dynamic_bytes() {
+        // 1.21.0~1.21.2（v685/v686）：槽位引用没有 FullContainerName.dynamic_id。
+        let p = encode_item_stack_request(-1, take_action(), false, SlotRefFmt::NoDynamic);
+        assert_eq!(
+            p,
+            vec![
+                0x01, 0x01, 0x01, 0x00, 0x05, // 头部与 Take
+                0x1d, 0x18, 0xec, 0x0a, // src: container 29, slot 24, raw_id varint
+                0x3b, 0x00, 0x00, // dst: container 59, slot 0, raw_id 0
+                0x00, 0x00, 0x00, 0x00, 0x00, // filter 数量 + cause
+            ]
+        );
+    }
+
+    #[test]
+    fn v712_dynamic_i32_bytes() {
+        // 1.21.20（v712）：dynamic_id 是固定小端 i32（4 字节 0）。
+        let p = encode_item_stack_request(-1, take_action(), false, SlotRefFmt::DynamicI32);
+        assert_eq!(
+            p,
+            vec![
+                0x01, 0x01, 0x01, 0x00, 0x05,
+                0x1d, 0x00, 0x00, 0x00, 0x00, 0x18, 0xec, 0x0a, // src
+                0x3b, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // dst
+                0x00, 0x00, 0x00, 0x00, 0x00,
+            ]
+        );
+    }
+
+    #[test]
     fn swap_and_place_bytes() {
         let swap = InvAction::Swap {
             src: SlotRef { container: 12, slot: 1, raw_id: 5 },
             dst: SlotRef { container: 12, slot: 2, raw_id: 9 },
         };
-        let p = encode_item_stack_request(-3, swap, true);
+        let p = encode_item_stack_request(-3, swap, true, SlotRefFmt::DynamicOpt);
         assert_eq!(
             p,
             vec![
@@ -1807,7 +2878,7 @@ mod enc_tests {
             src: SlotRef { container: 59, slot: 0, raw_id: 11 },
             dst: SlotRef { container: 12, slot: 4, raw_id: 13 },
         };
-        let p = encode_item_stack_request(-5, place, false);
+        let p = encode_item_stack_request(-5, place, false, SlotRefFmt::DynamicOpt);
         assert_eq!(
             p,
             vec![

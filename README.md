@@ -4,9 +4,9 @@
 
 **Android Minecraft Bedrock Edition AFK Bot · 安卓我的世界基岩版挂机机器人**
 
-[![Version](https://img.shields.io/badge/version-0.9.75-blue?style=for-the-badge)](https://github.com/zhongqi6568-byte/MCBE-AFK/releases)
+[![Version](https://img.shields.io/badge/version-0.9.77-blue?style=for-the-badge)](https://github.com/zhongqi6568-byte/MCBE-AFK/releases)
 [![Platform](https://img.shields.io/badge/platform-Android%2010%2B-green?style=for-the-badge&logo=android)](https://developer.android.com)
-[![Protocol](https://img.shields.io/badge/protocol-1.26.00~1.26.70-orange?style=for-the-badge)](https://minecraft.wiki)
+[![Protocol](https://img.shields.io/badge/protocol-1.21.0~1.26.70-orange?style=for-the-badge)](https://minecraft.wiki)
 [![License](https://img.shields.io/badge/license-Apache--2.0-red?style=for-the-badge)](LICENSE)
 
 **Language / 语言 / 語言**
@@ -16,6 +16,8 @@
 <a href="#-english"><img src="https://img.shields.io/badge/English-Read%20More-1565C0?style=for-the-badge" alt="English"></a>
 
 </div>
+
+> 维护者/接手 AI 综合手册：`维护者完全指南_改动清单与协议Bug修复.md`（全部改动、协议 Bug 修复细节、构建与排错）。
 
 ---
 
@@ -28,8 +30,8 @@
 
 - 作者：**zhongqi**
 - 仓库：<https://github.com/zhongqi6568-byte/MCBE-AFK>
-- 当前版本：**0.9.75**
-- 支持协议：**1.26.00 ~ 1.26.70**（1.26.0 / 1.26.10 / 1.26.20 / 1.26.30 / 1.26.40 / 1.26.44 / 1.26.45 / 1.26.50 / 1.26.60 / 1.26.70）
+- 当前版本：**0.9.77**
+- 支持协议：**1.21.0 ~ 1.21.130 与 1.26.0 ~ 1.26.70**（1.21.0 / 1.21.1 / 1.21.2 / 1.21.3 / 1.21.20 / 1.21.30 / 1.21.40 / 1.21.50 / 1.21.60 / 1.21.70 / 1.21.80 / 1.21.90 / 1.21.93 / 1.21.100 / 1.21.111 / 1.21.120 / 1.21.130 / 1.26.0 / 1.26.10 / 1.26.20 / 1.26.30 / 1.26.40 / 1.26.44 / 1.26.45 / 1.26.50 / 1.26.60 / 1.26.70）
 
 ### 主要功能
 
@@ -39,7 +41,7 @@
 - **多账号挂机**：每个账号独立配置服务器地址、端口、协议版本、重连区间和全部上线间隔。
 - **首页快捷操作**：账号/登录卡片与挂机列表之间提供 **全部上线** 与 **全部下线（强制下线）** 两个按钮；深色模式透明材质，浅色模式自动切换为可见按钮配色，支持背景模糊与按压缩放。
 - **信息页**：
-  - 显示版本、日志目录、锁定的信息聊天目录 `/sdcard/BotsFile/ChatMessages/账号名字`、支持协议 `1.26.00~1.26.70`；
+  - 显示版本、日志目录、锁定的信息聊天目录 `/sdcard/BotsFile/ChatMessages/账号名字`、支持协议 `1.21.0~1.26.70`；
   - 实时统计 `BotsFile` 下的文件与大小（日志大小），以及 `ChatMessages` 下各账号目录与大小（记录大小）；
   - 显示前台挂机服务运行状态；检测到任意账号正在挂机时自动启动前台服务；
   - 第二张卡片列出全部已保存账号（含离线）及其挂机状态；
@@ -127,8 +129,8 @@ be-afk/
 
 - 作者：**zhongqi**
 - 倉庫：<https://github.com/zhongqi6568-byte/MCBE-AFK>
-- 目前版本：**0.9.75**
-- 支援協定：**1.26.00 ~ 1.26.70**（1.26.0 / 1.26.10 / 1.26.20 / 1.26.30 / 1.26.40 / 1.26.44 / 1.26.45 / 1.26.50 / 1.26.60 / 1.26.70）
+- 目前版本：**0.9.77**
+- 支援協定：**1.21.0 ~ 1.21.130 與 1.26.0 ~ 1.26.70**（1.21.0 / 1.21.1 / 1.21.2 / 1.21.3 / 1.21.20 / 1.21.30 / 1.21.40 / 1.21.50 / 1.21.60 / 1.21.70 / 1.21.80 / 1.21.90 / 1.21.93 / 1.21.100 / 1.21.111 / 1.21.120 / 1.21.130 / 1.26.0 / 1.26.10 / 1.26.20 / 1.26.30 / 1.26.40 / 1.26.44 / 1.26.45 / 1.26.50 / 1.26.60 / 1.26.70）
 
 ### 主要功能
 
@@ -138,7 +140,7 @@ be-afk/
 - **多帳號掛機**：每個帳號獨立設定伺服器位址、連接埠、協定版本、重連區間與全部上線間隔。
 - **首頁快捷操作**：帳號/登入卡片與掛機列表之間提供 **全部上線** 與 **全部下線（強制下線）** 兩個按鈕；深色模式透明材質，淺色模式自動切換為可見按鈕配色，支援背景模糊與按壓縮放。
 - **資訊頁**：
-  - 顯示版本、日誌目錄、鎖定的聊天資訊目錄 `/sdcard/BotsFile/ChatMessages/帳號名字`、支援協定 `1.26.00~1.26.70`；
+  - 顯示版本、日誌目錄、鎖定的聊天資訊目錄 `/sdcard/BotsFile/ChatMessages/帳號名字`、支援協定 `1.21.0~1.26.70`；
   - 即時統計 `BotsFile` 下的檔案與大小（日誌大小），以及 `ChatMessages` 下各帳號目錄與大小（紀錄大小）；
   - 顯示前景掛機服務狀態；偵測到任意帳號正在掛機時自動啟動前景服務；
   - 第二張卡片列出全部已儲存帳號（含離線）及其掛機狀態；
@@ -226,8 +228,8 @@ It uses a single-process architecture with a **Kotlin + Jetpack Compose UI shell
 
 - Author: **zhongqi**
 - Repository: <https://github.com/zhongqi6568-byte/MCBE-AFK>
-- Current version: **0.9.75**
-- Supported protocols: **1.26.00 ~ 1.26.70** (1.26.0 / 1.26.10 / 1.26.20 / 1.26.30 / 1.26.40 / 1.26.44 / 1.26.45 / 1.26.50 / 1.26.60 / 1.26.70)
+- Current version: **0.9.77**
+- Supported protocols: **1.21.0 ~ 1.21.130 and 1.26.0 ~ 1.26.70** (1.21.0 / 1.21.1 / 1.21.2 / 1.21.3 / 1.21.20 / 1.21.30 / 1.21.40 / 1.21.50 / 1.21.60 / 1.21.70 / 1.21.80 / 1.21.90 / 1.21.93 / 1.21.100 / 1.21.111 / 1.21.120 / 1.21.130 / 1.26.0 / 1.26.10 / 1.26.20 / 1.26.30 / 1.26.40 / 1.26.44 / 1.26.45 / 1.26.50 / 1.26.60 / 1.26.70)
 
 ### Features
 
@@ -237,7 +239,7 @@ It uses a single-process architecture with a **Kotlin + Jetpack Compose UI shell
 - **Multi-account AFK**: Independent server address, port, protocol version, reconnect range, and join delay per account.
 - **Home shortcuts**: Two buttons between the account/login card and the AFK list — **Start all** and **Stop all (force stop)**. Transparent material in dark mode, visible button colors in light mode, with background blur and press scale enabled.
 - **Info page**:
-  - Shows version, log directory, locked chat directory `/sdcard/BotsFile/ChatMessages/账号名字`, and supported protocols `1.26.00~1.26.70`;
+  - Shows version, log directory, locked chat directory `/sdcard/BotsFile/ChatMessages/账号名字`, and supported protocols `1.21.0~1.26.70`;
   - Real-time sizes of files under `BotsFile` (Log size) and account folders under `ChatMessages` (Record size);
   - Foreground AFK service status; automatically starts the foreground service whenever any account is running;
   - A second card lists all saved accounts (including offline) with their AFK status;

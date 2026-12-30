@@ -342,6 +342,22 @@ private fun salvageJson(json: String): ServerPingState {
 private fun protocolForVersion(version: String): Int? {
     val v = version.trim()
     return when {
+        // 1.21 全系（长前缀优先，避免 1.21.130 被 1.21.1 截断）
+        v.startsWith("1.21.130") -> 898
+        v.startsWith("1.21.120") -> 859
+        v.startsWith("1.21.111") -> 844
+        v.startsWith("1.21.100") -> 827
+        v.startsWith("1.21.93") -> 819
+        v.startsWith("1.21.90") -> 818
+        v.startsWith("1.21.80") -> 800
+        v.startsWith("1.21.70") -> 786
+        v.startsWith("1.21.60") -> 776
+        v.startsWith("1.21.50") -> 766
+        v.startsWith("1.21.40") -> 748
+        v.startsWith("1.21.30") -> 729
+        v.startsWith("1.21.20") -> 712
+        v.startsWith("1.21.2") || v.startsWith("1.21.3") -> 686
+        v.startsWith("1.21.0") || v.startsWith("1.21.1") -> 685
         v.startsWith("1.26.70") -> 2259
         v.startsWith("1.26.60") -> 2225
         v.startsWith("1.26.50") -> 2193

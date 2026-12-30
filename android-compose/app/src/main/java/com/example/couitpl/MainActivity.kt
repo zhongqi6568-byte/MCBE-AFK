@@ -1541,7 +1541,7 @@ private fun MainInfoPage(
         item { InfoRow(Strings.logDirectory, LogPaths.dir(ctx).absolutePath) }
         // 锁定文本：不替换成实际账号名
         item { InfoRow(Strings.chatDirectory, Strings.chatDirectoryPathHint) }
-        item { InfoRow(Strings.supportedProtocols, "1.26.00~1.26.70") }
+        item { InfoRow(Strings.supportedProtocols, "1.21.0~1.26.70") }
         item {
             MultiLineInfoRow(
                 title = Strings.logSize,

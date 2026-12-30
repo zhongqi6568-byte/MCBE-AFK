@@ -1,7 +1,7 @@
 # BE 挂机 Bot 开发与修复全记录
 
 > 安卓端 Minecraft 基岩版（BE）协议层挂机 Bot：Kotlin Compose 壳 + Rust cdylib 纯协议内核。
-> **当前版本：0.9.75 / versionCode 87。** 本文历史记录保留，但涉及路径/版本/功能的部分已按 2026-12-26 当前源码更新；构建、改代码与验证以 `HANDOFF.md` 为准。
+> **当前版本：0.9.77 / versionCode 89。** 综合交接手册见 `维护者完全指南_改动清单与协议Bug修复.md`（全部改动与协议 Bug 修复细节）。 本文历史记录保留，但涉及路径/版本/功能的部分已按 2026-12-30 当前源码更新；构建、改代码与验证以 `HANDOFF.md` 为准。
 > 本文汇总**项目目标、选型决策、实现方式、已实现行为、演进改动过程、每条 bug 的现象/根因/定位手段/修复方式、编码约定、构建纪律与待办**，供接手 AI 或新对话框快速对齐。
 > 状态口径：每条结论标注 **【已真机验证】/【编译通过，待真机验证】/【未完成】**，不把编译通过当成真机修好。
 > 记录基准：2026-12-25 源码。
@@ -128,14 +128,18 @@ git -C refs/bedrock-rs apply "$(pwd)/be-afk/patches/bedrock-rs-afk.patch"
 
 | 协议号 | MC 版本 | 状态 |
 |---|---|---|
+| 685 / 686 | 1.21.0~1.21.3 | 0.9.76 新增，真机通过（随 1.21.0~1.21.80 批次） |
+| 712 / 729 / 748 / 766 / 776 / 786 | 1.21.20~1.21.70 | 0.9.76 新增，真机通过（随 1.21.0~1.21.80 批次） |
+| 800 / 818 / 819 / 827 / 844 / 859 / 898 | 1.21.80~1.21.130 | 1.21.80 真机通过；1.21.90 登录 `NotAuthenticated` 已在 0.9.77 修复待复测；1.21.93~1.21.130 待逐档真机 |
+| 924 / 944 / 975 / 1001 | 1.26.0~1.26.30 | 已编译 |
 | 2168 | 1.26.40 | 已编译 |
 | 2169 | 1.26.45 | 已编译 |
 | 2193 | 1.26.50 | 已编译（目标服支持上限） |
 | 2225 | 1.26.60 | 已编译（公告禁 26.6X，慎用） |
 | 2259 | 1.26.70 | 已编译（实测连不上目标服） |
 
-**旧协议 924 / 944 / 975 / 1001（1.26.0~1.26.30）已在 0.9.30 适配启用**：`bedrock.rs` 用 `version_mod_old!`（v766 心跳、v662 带泛型资源包响应 struct、v800 玩家列表枚举/玩家位置布局），`bedrock_core.rs` 抽出 `make_rp_downloading_finished` / `make_rp_stack_finished` / `player_location_op` 每版本 helper，旧版 `generated.rs` 已补 A 类 NBT 跳过补丁。选到尚未启用的其他协议时内核记日志 `Protocol {other} kernel not enabled yet` 并断开。
-壳层 `ProtocolVersions.all` 列出全部 1.26.x 选项，但未编译的 4 个在当前内核选了连不上任何服。
+**1.21 全系（685~898）已在 0.9.76 适配启用，0.9.77 修复 1.21.90+ ClientData 校验**：`bedrock.rs` 用 `version_mod_121!`（三种 AuthInput 布局、v662/v898 聊天指令 Interact、v662/v800 玩家列表、v800 玩家位置、712+ LoadingScreen、v662/v712 背包与响应、v685/712/729+ 三代槽位引用、v776+ 物品注册表 runtime_id）；登录信封 `<818` 旧 `{"chain":[...]}`、`818..=898` 新证书包裹、`>=924` 仅 Token；`bedrock_core.rs` 对 `<924` 用 `prepare_client_data_121` + `client_data_json` 按版本生成 ClientData（补 `IsEditorMode`、去 1.26 字段、合法 `SelfSignedId`/`PlayFabId`、`<818` 补 `ThirdPartyNameOnly`、`>=844` 去 `PlayFabId`）；`dispatch_once`/`spawn`/`upgrade_candidates` 已含全部 24 协议。**1.26 旧协议 924 / 944 / 975 / 1001 用 `version_mod_old!`**；选到未启用协议时内核记日志 `Protocol {other} kernel not enabled yet` 并断开。
+壳层 `ProtocolVersions.all` 列出全部 1.21.x + 1.26.x 选项，默认最新 2259。
 
 ### 3.6 握手与保活流程（`bedrock_core.rs`）
 **登录握手（`login`）**：
@@ -623,9 +627,42 @@ git -C refs/bedrock-rs apply "$(pwd)/be-afk/patches/bedrock-rs-afk.patch"
 
 ---
 
-### 6.44 Rust 内核改动明细（0.9.73 ~ 0.9.75）
+### 6.46 1.21.90（协议 818）登录 `NotAuthenticated` 修复（0.9.77 / versionCode 89）
 
-> 本节汇总自研 Rust cdylib 内核 `be-afk/rust`（`libbe_afk.so`）在 0.9.73~0.9.75 的详细改动；`refs/bedrock-rs` 与 `patches/bedrock-rs-afk.patch` 在此期间未改动。完整结构化版本同时维护在 `HANDOFF.md` 附录 A。
+- **现象**：用户真机反馈 1.21.0~1.21.80 全部通过；1.21.90 连 `mouse.aternos.host:43255`（Bedrock, online，协议 818）约 2 秒后被踢：`Error: Server disconnected (NotAuthenticated): Some(DisconnectMessage { kick_message: "disconnectionScreen.notAuthenticated", filtered_message: "" })`，每 3~5 秒重连循环。
+- **排查结论**：0.9.76 已把 818 的外层信封切到 `{"AuthenticationType":0,"Certificate":"{\"chain\":[...]}","Token":""}`（与 gophertunnel 1.21.90 `login.Encode` 一致）；问题在 `ClientData`。`refs/bedrock-rs` 的 `ClientData` 按 1.26 建模，直接序列化用于 1.21.90 会：
+  1. 缺少 1.21 官方必填的 `IsEditorMode`（`pmmp/BedrockProtocol 39.0.0+bedrock-1.21.90` 的 `ClientData` 标 `@required`；1.26 由 `ClientIsEditorCapable/ClientEditorConnectionIntent` 取代，refs 因此没有该字段）；
+  2. 多发 1.26 字段 `FilterProfanity`、`ClientEditorConnectionIntent`、`ClientIsEditorCapable`、`ProfileHash`、`PartyId`、`IsPartyLeader`（1.21.90 官方模型无这些字段；gophertunnel 1.21.90 `login.Encode` 也不发）；
+  3. 在线分支把 `SelfSignedId` 清空成 `""`（1.21.90 要求可解析为合法 UUID，gophertunnel `ClientData.Validate` 直接校验）；
+  4. 1.21.0~1.21.80 官方带 `ThirdPartyNameOnly=false`、1.21.90 起移除（gophertunnel PR #324 正是为此把该字段改为 omitempty）；`PlayFabId` 在 1.21.111+ 官方模型中移除。
+  - 1.21.0~1.21.80 旧登录解析宽松，所以 0.9.76 能过；1.21.90 重写认证后严格校验 ClientData，直接返回 `notAuthenticated`。
+- **修复**（`rust/src/bedrock_core.rs`）：
+  - `prepare_client_data_121(cd)`（`PROTOCOL < 924`）：`self_signed_id` 为空时补 UUID；`play_fab_id` 为空时用 UUID 前 16 位小写 hex；`client_random_id <= 0` 时取绝对值/置 1。
+  - `client_data_json(cd, protocol)`：`serde_json::to_value` 后，`< 924` 移除 `FilterProfanity/ClientEditorConnectionIntent/ClientIsEditorCapable/ProfileHash/PartyId/IsPartyLeader/Nonce`，插入 `IsEditorMode:false`；`< 818` 插入 `ThirdPartyNameOnly:false`；`>= 844` 移除 `PlayFabId`；`>= 924` 原样返回。
+  - 在线：`< 924` 用 `client_data_json` 结果签 `client_data_jwt`；`>= 924` 仍清 `self_signed_id/profile_hash` 后签原结构（保持 1.26 已验证行为）。
+  - 离线：`< 924` 用修正后的 ClientData 手动签名；`< 818` 旧信封 `{"chain":[...]}`，`818..=898` 发 `{"AuthenticationType":2,"Certificate":"{\"chain\":[...]}","Token":""}`；`>= 924` 保持 `ClientIdentity::offline`。
+  - `refs/bedrock-rs` 与 `patches/bedrock-rs-afk.patch` 未改。
+- **产物**：`0.9.76 / 88` → `0.9.77 / 89`；Rust release 与 Gradle `assembleRelease` 通过；APK `/workspace/be_afk_0.9.77_fixed.apk`（73,048,761 字节，SHA-256 `66481b98a35992d6514306b4e697afb98a4fdb37eada0b418531610d246b9647`）；全部 md 与站点同步 0.9.77。
+- 状态：【已编译/打包，待 1.21.90 真机复测】；1.21.0~1.21.80 仅 ClientData 对齐官方字段与补必填项，预期保持通过。
+
+### 6.45 1.21 全系协议适配（0.9.76 / versionCode 88）
+
+- **需求**：适配 Minecraft 基岩版 1.21 全系协议（685/686/712/729/748/766/776/786/800/818/819/827/844/859/898），对比 1.21 与 1.26 的协议差异后逐项处理。
+- **协议差异与实现**：
+  - `PlayerAuthInputPacket` 三代：v685~729 用 v662（u64 flags、`vr_gaze_direction`、无 interact_rotation/camera）；v748（u64 flags + `interact_rotation`/`camera_orientation`）；v766~v898（u128 flags、bits 48/50、`raw_move_vector`，与 1.26.0~1.26.30 相同）。1.21.0~1.21.30 无 bits 48/50，修复模式只发 bit37。
+  - 聊天/指令/Interact：685~859 用 v685 `TextPacket`（`filtered_message: String`）、v662 `CommandRequestPacket`（无 player_id、`version: i32=0`）、v662 `InteractPacket`（`InteractAction::InteractUpdate` 带三坐标 / `OpenInventory`）；898（1.21.130）切 v898 布局（`Option<String>`、字符串 origin/version/player_id、`mouse_position: Option`），与 1.26 相同。
+  - 玩家列表：685~786 用 v662 枚举；800+ 用 v800 枚举。玩家位置：685~786 无该包（helper 返回 None）；800+ 用 v800 `Coordinates { target_entity_id, position }`。LoadingScreen：685/686 无该包（跳过）；712+ 用 v712 包。
+  - 背包：685/686 为 v662 全套（`InventorySlot.container_id` 是 `ContainerID` 需 `.0`）；712 `InventorySlot.container_id` 变 i32、`InventoryContent` 加 dynamic id；729+ 沿用 v748 布局（数值 container_id + v662 物品堆）；响应 685/686 用 v662 `container_net_id: i8`，712+ 用 `FullContainerName.container`（v712 ContainerEnumName）；`MobEquipmentPacket` 全 1.21 用 v662 物品堆。
+  - `ItemStackRequest` 槽位引用三代：685/686 无 dynamic_id（container+slot+zigzag varint raw_id）；712 固定 LE i32 dynamic_id（4 字节 0）；729+ `Option<i32>`（1 字节 0）；补 `v685_v686_no_dynamic_bytes`、`v712_dynamic_i32_bytes` 单测。
+  - 物品注册表：1.21.0~1.21.50 `ItemComponentPacket` 只有名称+NBT 无 runtime_id（忽略，UI 退回 1.26.70 静态编号表，存在名称/图标错位限制）；1.21.60+ 带 runtime_id 可正常映射。
+  - 登录信封三段：`<818` 在线/离线旧 `{"chain":[...]}`（在线 `[自签 CA(identityPublicKey=mojangJwt 头 x5u), mojangJwt, identityJwt]`）；`818..=898` 在线 `{"AuthenticationType":0,"Certificate":"{\"chain\":[...]}","Token":""}`、离线现代自签；`>=924` 保持仅 Token。
+  - `dispatch_once`/`spawn`/`upgrade_candidates` 接入 24 协议；Kotlin 列表、`ServerStatus.protocolForVersion`、支持协议文案 `1.21.0~1.26.70` 同步。
+- **产物**：`0.9.75 / 87` → `0.9.76 / 88`；Rust release 与 Gradle `assembleRelease` 通过；APK `be_afk_0.9.76_fixed.apk`（72,999,609 字节，SHA-256 `6d7f01db766126545c837a395c4bbae1637d46ab8443fc3de0716b4feee3be36`）；`refs/bedrock-rs` 未改；全部 md 同步 0.9.76。
+- 状态：【已编译/打包，待逐版本真机验证】。
+
+### 6.44 Rust 内核改动明细（0.9.73 ~ 0.9.76）
+
+> 本节汇总自研 Rust cdylib 内核 `be-afk/rust`（`libbe_afk.so`）在 0.9.73~0.9.76 的详细改动；`refs/bedrock-rs` 与 `patches/bedrock-rs-afk.patch` 在此期间未改动。0.9.76 的 1.21 全系适配见 6.45。完整结构化版本同时维护在 `HANDOFF.md` 附录 A。
 
 #### 6.44.1 0.9.73 `/` 指令：`CommandRequestPacket`
 - `rust/src/bedrock.rs`：`version_mod!`（v2168+）与 `version_mod_old!`（v924/944/975/1001）各新增 `make_command_packet(command, player_unique_id)`，使用 `v898::packets::CommandRequestPacket::<P>`：
@@ -719,7 +756,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 
 ### 8.3 Android 包
 - 签名：`android-compose/beafk.keystore`，别名 `androiddebug`，密码 `android`（**公开仓库前请移除或换新密钥**）。
-- 版本：versionCode 87 / versionName 0.9.75；`minSdk = 29`（Android 10+）（以 `app/build.gradle.kts` 为准）。
+- 版本：versionCode 89 / versionName 0.9.77；`minSdk = 29`（Android 10+）（以 `app/build.gradle.kts` 为准）。
 - 打包纪律：显式取 `app/build/outputs/apk/release/app-release.apk`；交付前 `aapt dump badging` 核对版本、`unzip -l` 核对内嵌 so；禁止 `find outputs/apk | head -1`。
 - 本机相关、需按环境修改：`local.properties`（sdk.dir）、`rust/.cargo/config.toml`（NDK 路径）。当前 `settings.gradle.kts` 无外部 composite build。
 

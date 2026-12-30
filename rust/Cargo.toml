@@ -1,6 +1,6 @@
 [package]
 name = "be_afk"
-version = "0.9.75"
+version = "0.9.77"
 edition = "2021"
 description = "Android BE (Bedrock Edition) headless AFK bot core - native cdylib"
 
@@ -28,6 +28,21 @@ rustls = "0.23"
 bedrock = { path = "../../refs/bedrock-rs/bedrock", features = [
     "network-tokio",
     "network-nethernet-tokio",
+    "protocol-v685",
+    "protocol-v686",
+    "protocol-v712",
+    "protocol-v729",
+    "protocol-v748",
+    "protocol-v766",
+    "protocol-v776",
+    "protocol-v786",
+    "protocol-v800",
+    "protocol-v818",
+    "protocol-v819",
+    "protocol-v827",
+    "protocol-v844",
+    "protocol-v859",
+    "protocol-v898",
     "protocol-v924",
     "protocol-v944",
     "protocol-v975",
