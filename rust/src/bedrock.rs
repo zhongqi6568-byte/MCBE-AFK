@@ -952,7 +952,9 @@ macro_rules! version_mod {
                         player_id: player_unique_id,
                     },
                     internal: false,
-                    version: String::new(),
+                    // 1.21.130+/1.26.x：version 从 varint 改成字符串，且 1.26.x BDS 只接受 "latest"，
+                    // 传空串或数字字符串会触发终止性 PacketViolationWarning（报 Command 超长）。
+                    version: "latest".to_string(),
                 }))
             }
             /// 解析 PlayerListPacket：返回 (actor unique id, 真实名字, uuid) 与待移除 uuid。
@@ -1203,7 +1205,9 @@ macro_rules! version_mod_old {
                         player_id: player_unique_id,
                     },
                     internal: false,
-                    version: String::new(),
+                    // 1.21.130+/1.26.x：version 从 varint 改成字符串，且 1.26.x BDS 只接受 "latest"，
+                    // 传空串或数字字符串会触发终止性 PacketViolationWarning（报 Command 超长）。
+                    version: "latest".to_string(),
                 }))
             }
             /// v800 PlayerListPacket 本身是 Add/Remove 枚举。
@@ -1530,7 +1534,8 @@ macro_rules! make_command_121 {
                 player_id: $player_id,
             },
             internal: false,
-            version: String::new(),
+            // 1.21.130 起 version 为字符串；1.26.x BDS 仅接受 "latest"。
+            version: "latest".to_string(),
         }))
     }};
 }

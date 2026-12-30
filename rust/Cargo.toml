@@ -1,6 +1,6 @@
 [package]
 name = "be_afk"
-version = "0.9.77"
+version = "0.9.78"
 edition = "2021"
 description = "Android BE (Bedrock Edition) headless AFK bot core - native cdylib"
 

@@ -7,7 +7,7 @@
 
 ## 零、怎么给上游原版打上这些改动（精简包没有 refs 时）
 
-完整版源码包（`be-afk-source-full-0.9.77.tar.gz`）已带打好补丁的 `refs/bedrock-rs`；**精简包（`be-afk-source-norefs-0.9.77.tar.gz`）只有 `be-afk/`（且已移除 keystore 与 release 签名配置），需按下面先准备 refs**（保持 `<项目根>/be-afk` 与 `<项目根>/refs/bedrock-rs` 同级）：
+完整版源码包（`be-afk-source-full-0.9.78.tar.gz`）已带打好补丁的 `refs/bedrock-rs`；**精简包（`be-afk-source-norefs-0.9.78.tar.gz`）只有 `be-afk/`（且已移除 keystore 与 release 签名配置），需按下面先准备 refs**（保持 `<项目根>/be-afk` 与 `<项目根>/refs/bedrock-rs` 同级）：
 
 ```bash
 cd <项目根>
@@ -208,9 +208,10 @@ B 类需要手工回退：删除 `core/src/skip_nbt.rs` 及其在 `core/src/lib.
 
 全部 1.21.0~1.21.130 与 1.26.0~1.26.70 正式版（685/686/712/729/748/766/776/786/800/818/819/827/844/859/898 + 924/944/975/1001/2168/2169/2193/2225/2259）均已启用；旧 4 个版本的 `generated.rs` 已补 A 类补丁，StartGame 的 NBT 字段由 v924/v944/v1001 自身 `start_game.rs` 的 `SkipNbt` 覆盖（975 复用 v944 类型）。**1.21 全系（0.9.76 新增）不需要额外 refs 补丁**：这些版本目录里的包类型几乎全部复用已打过 `SkipNbt` 的 v662/v712/v776/v827/v898 定义，目录内无裸 `nbtx::Value`；其中 1.21.0~1.21.50 `ItemComponentPacket` 无 runtime_id 字段、名称+NBT 复用 v662 `SkipNbt` 结构，1.21.20+ 背包响应/槽位引用复用 v712 `FullContainerName` 定义。
 
-## 八、0.9.73~0.9.77 与 refs 的边界（自研 Rust 内核改动另见说明）
+## 八、0.9.73~0.9.78 与 refs 的边界（自研 Rust 内核改动另见说明）
 
-- **结论：0.9.73 ~ 0.9.77 期间 `refs/bedrock-rs` 没有任何新增改动，`be-afk/patches/bedrock-rs-afk.patch` 也保持不变。** 这些版本涉及的协议能力（`CommandRequestPacket`、`MobEquipmentPacket`、`InteractPacket`、`ServerBoundLoadingScreenPacket`、`RespawnPacket`、`PlayerAuthInputPacket` 三种布局、`MovePlayerPacket`、`PlayerHotbarPacket`、`PlayerLocationPacket`、`PlayerListPacket`、`ClientData` 皮肤字段、`NetworkItemStackDescriptor` 各版本 V2、v685~v898 全部包类型）均直接使用 refs 现有定义；精简包仍按本文零章「克隆上游 + `git apply patches/bedrock-rs-afk.patch`」准备 refs 即可，无需额外补丁或手工步骤。
+- **结论：0.9.73 ~ 0.9.78 期间 `refs/bedrock-rs` 没有任何新增改动，`be-afk/patches/bedrock-rs-afk.patch` 也保持不变。** 这些版本涉及的协议能力（`CommandRequestPacket`、`MobEquipmentPacket`、`InteractPacket`、`ServerBoundLoadingScreenPacket`、`RespawnPacket`、`PlayerAuthInputPacket` 三种布局、`MovePlayerPacket`、`PlayerHotbarPacket`、`PlayerLocationPacket`、`PlayerListPacket`、`ClientData` 皮肤字段、`NetworkItemStackDescriptor` 各版本 V2、v685~v898 全部包类型）均直接使用 refs 现有定义；精简包仍按本文零章「克隆上游 + `git apply patches/bedrock-rs-afk.patch`」准备 refs 即可，无需额外补丁或手工步骤。
+- 0.9.78 修复发送指令被踢也没有改 refs：1.21.130 起 `CommandRequestPacket.version` 是字符串，1.26.x BDS 只接受 `"latest"`，因此在自研内核 `bedrock.rs` 三处构造中把 `version` 改为 `"latest".to_string()`（`refs` 中 `CommandRequestPacket` 字段本身正确，无需修改）。
 - 0.9.77 修复 1.21.90 `NotAuthenticated` 也没有改 refs：由于 `bedrock-rs` 的 `ClientData` 按 1.26 建模，1.21 系需要不同的 JSON 字段集合，因此改为在自研内核 `bedrock_core.rs` 里做版本化序列化（`prepare_client_data_121` + `client_data_json`：`<924` 补 `IsEditorMode`、移除 1.26 字段、合法 `SelfSignedId`/`PlayFabId`，`<818` 补 `ThirdPartyNameOnly`，`>=844` 去 `PlayFabId`）。**切勿为此回改 refs 的 `ClientData` 结构**，否则会破坏已真机验证的 1.26 系；保持 refs 补丁不变即可。
 - 0.9.76 的 1.21 全系适配改动全部在自研工程：`rust/Cargo.toml` 增加 15 个 `protocol-v*` feature；`rust/src/bedrock.rs` 新增 `version_mod_121!` 与 helper 宏、三代槽位编码与两个单测；`rust/src/bedrock_core.rs` 增加登录信封三段分界与 `jwt_header_x5u`/`login_request_bytes`/`online_certificate_chain`；Kotlin 列表/映射/文案同步。
 - 这三个版本的自研 Rust cdylib 内核（`be-afk/rust`）改动如下（不属于 refs 补丁；完整细节见 `HANDOFF.md` 附录 A 与 `BE挂机Bot_开发与修复全记录.md` 6.44）：

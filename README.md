@@ -4,7 +4,7 @@
 
 **Android Minecraft Bedrock Edition AFK Bot · 安卓我的世界基岩版挂机机器人**
 
-[![Version](https://img.shields.io/badge/version-0.9.77-blue?style=for-the-badge)](https://github.com/zhongqi6568-byte/MCBE-AFK/releases)
+[![Version](https://img.shields.io/badge/version-0.9.78-blue?style=for-the-badge)](https://github.com/zhongqi6568-byte/MCBE-AFK/releases)
 [![Platform](https://img.shields.io/badge/platform-Android%2010%2B-green?style=for-the-badge&logo=android)](https://developer.android.com)
 [![Protocol](https://img.shields.io/badge/protocol-1.21.0~1.26.70-orange?style=for-the-badge)](https://minecraft.wiki)
 [![License](https://img.shields.io/badge/license-Apache--2.0-red?style=for-the-badge)](LICENSE)
@@ -30,7 +30,7 @@
 
 - 作者：**zhongqi**
 - 仓库：<https://github.com/zhongqi6568-byte/MCBE-AFK>
-- 当前版本：**0.9.77**
+- 当前版本：**0.9.78**
 - 支持协议：**1.21.0 ~ 1.21.130 与 1.26.0 ~ 1.26.70**（1.21.0 / 1.21.1 / 1.21.2 / 1.21.3 / 1.21.20 / 1.21.30 / 1.21.40 / 1.21.50 / 1.21.60 / 1.21.70 / 1.21.80 / 1.21.90 / 1.21.93 / 1.21.100 / 1.21.111 / 1.21.120 / 1.21.130 / 1.26.0 / 1.26.10 / 1.26.20 / 1.26.30 / 1.26.40 / 1.26.44 / 1.26.45 / 1.26.50 / 1.26.60 / 1.26.70）
 
 ### 主要功能
@@ -129,7 +129,7 @@ be-afk/
 
 - 作者：**zhongqi**
 - 倉庫：<https://github.com/zhongqi6568-byte/MCBE-AFK>
-- 目前版本：**0.9.77**
+- 目前版本：**0.9.78**
 - 支援協定：**1.21.0 ~ 1.21.130 與 1.26.0 ~ 1.26.70**（1.21.0 / 1.21.1 / 1.21.2 / 1.21.3 / 1.21.20 / 1.21.30 / 1.21.40 / 1.21.50 / 1.21.60 / 1.21.70 / 1.21.80 / 1.21.90 / 1.21.93 / 1.21.100 / 1.21.111 / 1.21.120 / 1.21.130 / 1.26.0 / 1.26.10 / 1.26.20 / 1.26.30 / 1.26.40 / 1.26.44 / 1.26.45 / 1.26.50 / 1.26.60 / 1.26.70）
 
 ### 主要功能
@@ -228,7 +228,7 @@ It uses a single-process architecture with a **Kotlin + Jetpack Compose UI shell
 
 - Author: **zhongqi**
 - Repository: <https://github.com/zhongqi6568-byte/MCBE-AFK>
-- Current version: **0.9.77**
+- Current version: **0.9.78**
 - Supported protocols: **1.21.0 ~ 1.21.130 and 1.26.0 ~ 1.26.70** (1.21.0 / 1.21.1 / 1.21.2 / 1.21.3 / 1.21.20 / 1.21.30 / 1.21.40 / 1.21.50 / 1.21.60 / 1.21.70 / 1.21.80 / 1.21.90 / 1.21.93 / 1.21.100 / 1.21.111 / 1.21.120 / 1.21.130 / 1.26.0 / 1.26.10 / 1.26.20 / 1.26.30 / 1.26.40 / 1.26.44 / 1.26.45 / 1.26.50 / 1.26.60 / 1.26.70)
 
 ### Features

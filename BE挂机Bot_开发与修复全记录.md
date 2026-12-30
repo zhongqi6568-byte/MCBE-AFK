@@ -1,7 +1,7 @@
 # BE 挂机 Bot 开发与修复全记录
 
 > 安卓端 Minecraft 基岩版（BE）协议层挂机 Bot：Kotlin Compose 壳 + Rust cdylib 纯协议内核。
-> **当前版本：0.9.77 / versionCode 89。** 综合交接手册见 `维护者完全指南_改动清单与协议Bug修复.md`（全部改动与协议 Bug 修复细节）。 本文历史记录保留，但涉及路径/版本/功能的部分已按 2026-12-30 当前源码更新；构建、改代码与验证以 `HANDOFF.md` 为准。
+> **当前版本：0.9.78 / versionCode 90。** 综合交接手册见 `维护者完全指南_改动清单与协议Bug修复.md`（全部改动与协议 Bug 修复细节）。 本文历史记录保留，但涉及路径/版本/功能的部分已按 2026-12-30 当前源码更新；构建、改代码与验证以 `HANDOFF.md` 为准。
 > 本文汇总**项目目标、选型决策、实现方式、已实现行为、演进改动过程、每条 bug 的现象/根因/定位手段/修复方式、编码约定、构建纪律与待办**，供接手 AI 或新对话框快速对齐。
 > 状态口径：每条结论标注 **【已真机验证】/【编译通过，待真机验证】/【未完成】**，不把编译通过当成真机修好。
 > 记录基准：2026-12-25 源码。
@@ -138,7 +138,7 @@ git -C refs/bedrock-rs apply "$(pwd)/be-afk/patches/bedrock-rs-afk.patch"
 | 2225 | 1.26.60 | 已编译（公告禁 26.6X，慎用） |
 | 2259 | 1.26.70 | 已编译（实测连不上目标服） |
 
-**1.21 全系（685~898）已在 0.9.76 适配启用，0.9.77 修复 1.21.90+ ClientData 校验**：`bedrock.rs` 用 `version_mod_121!`（三种 AuthInput 布局、v662/v898 聊天指令 Interact、v662/v800 玩家列表、v800 玩家位置、712+ LoadingScreen、v662/v712 背包与响应、v685/712/729+ 三代槽位引用、v776+ 物品注册表 runtime_id）；登录信封 `<818` 旧 `{"chain":[...]}`、`818..=898` 新证书包裹、`>=924` 仅 Token；`bedrock_core.rs` 对 `<924` 用 `prepare_client_data_121` + `client_data_json` 按版本生成 ClientData（补 `IsEditorMode`、去 1.26 字段、合法 `SelfSignedId`/`PlayFabId`、`<818` 补 `ThirdPartyNameOnly`、`>=844` 去 `PlayFabId`）；`dispatch_once`/`spawn`/`upgrade_candidates` 已含全部 24 协议。**1.26 旧协议 924 / 944 / 975 / 1001 用 `version_mod_old!`**；选到未启用协议时内核记日志 `Protocol {other} kernel not enabled yet` 并断开。
+**1.21 全系（685~898）已在 0.9.76 适配启用，0.9.77 修复 1.21.90+ ClientData 校验**：`bedrock.rs` 用 `version_mod_121!`（三种 AuthInput 布局、v662/v898 聊天指令 Interact、v662/v800 玩家列表、v800 玩家位置、712+ LoadingScreen、v662/v712 背包与响应、v685/712/729+ 三代槽位引用、v776+ 物品注册表 runtime_id）；登录信封 `<818` 旧 `{"chain":[...]}`、`818..=898` 新证书包裹、`>=924` 仅 Token；`bedrock_core.rs` 对 `<924` 用 `prepare_client_data_121` + `client_data_json` 按版本生成 ClientData（补 `IsEditorMode`、去 1.26 字段、合法 `SelfSignedId`/`PlayFabId`、`<818` 补 `ThirdPartyNameOnly`、`>=844` 去 `PlayFabId`）；`dispatch_once`/`spawn`/`upgrade_candidates` 已含全部 24 协议。0.9.78 起 v898 指令布局（1.21.130 与 1.26 全系）的 `CommandRequestPacket.version` 设为 `"latest"`。**1.26 旧协议 924 / 944 / 975 / 1001 用 `version_mod_old!`**；选到未启用协议时内核记日志 `Protocol {other} kernel not enabled yet` 并断开。
 壳层 `ProtocolVersions.all` 列出全部 1.21.x + 1.26.x 选项，默认最新 2259。
 
 ### 3.6 握手与保活流程（`bedrock_core.rs`）
@@ -627,6 +627,14 @@ git -C refs/bedrock-rs apply "$(pwd)/be-afk/patches/bedrock-rs-afk.patch"
 
 ---
 
+### 6.47 输入 `/` 指令被踢（`CommandRequestPacket.version`，0.9.78 / versionCode 90）
+
+- **现象**：1.26.20（协议 975，mcywx.top:19132）聊天框输入 `/gc`，日志发送 `CommandRequestPacket { command: "/gc", command_origin: CommandOriginData { command_type: Player, command_uuid: ..., request_id: "", player_id: 4254162 }, internal: false, version: "" }` 后立刻收到 `PacketViolationWarningPacket { violation_type: PacketMalformed, violation_severity: TerminatingConnection, violating_packet_id: CommandRequest, violation_context: "Command exceeds maximum size of 512 characters.\nreadNoHeader failed! packetId: 77" }`，随后 `DisconnectPacket { reason: BadPacket, message: "Connection closed" }`，账号被踢并重连（应用本身不崩溃）。
+- **根因**：不是命令超长。`CommandRequestPacket` 的 `version` 在 1.21.130（v898）起由 `int32 varint` 改为字符串；1.26.x 服务端只接受字符串 `"latest"`，传空串或数字字符串都会触发终止性包校验失败，且该警告文案固定为「Command exceeds maximum size of 512 characters.」造成误导（参考 PrismarineJS bedrock-protocol `docs/API.md` 实测说明）。`bedrock.rs` 的三处指令包构造（`version_mod!`、`version_mod_old!`、`make_command_121!(v898)`）此前都写 `version: String::new()`。
+- **修复**（`rust/src/bedrock.rs`）：上述三处全部改为 `version: "latest".to_string()`。1.21.0~1.21.120 仍走 v662 旧布局（`version: 0`），1.21.130 与 1.26 全系（924~2259）发 `"latest"`。`refs` 未改。
+- **产物**：`0.9.77 / 89` → `0.9.78 / 90`；Rust release 与 Gradle `assembleRelease` 通过；APK `/workspace/be_afk_0.9.78_fixed.apk`（73,065,145 字节，SHA-256 `0d8acb5e898aafe5a46475faaa93894d9fcad10dda87394c404d7a2bfa41ee9f`）；全部 md 与站点同步 0.9.78。
+- 状态：【已编译/打包，待 1.26.20 真机复测发送指令】。
+
 ### 6.46 1.21.90（协议 818）登录 `NotAuthenticated` 修复（0.9.77 / versionCode 89）
 
 - **现象**：用户真机反馈 1.21.0~1.21.80 全部通过；1.21.90 连 `mouse.aternos.host:43255`（Bedrock, online，协议 818）约 2 秒后被踢：`Error: Server disconnected (NotAuthenticated): Some(DisconnectMessage { kick_message: "disconnectionScreen.notAuthenticated", filtered_message: "" })`，每 3~5 秒重连循环。
@@ -756,7 +764,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 
 ### 8.3 Android 包
 - 签名：`android-compose/beafk.keystore`，别名 `androiddebug`，密码 `android`（**公开仓库前请移除或换新密钥**）。
-- 版本：versionCode 89 / versionName 0.9.77；`minSdk = 29`（Android 10+）（以 `app/build.gradle.kts` 为准）。
+- 版本：versionCode 90 / versionName 0.9.78；`minSdk = 29`（Android 10+）（以 `app/build.gradle.kts` 为准）。
 - 打包纪律：显式取 `app/build/outputs/apk/release/app-release.apk`；交付前 `aapt dump badging` 核对版本、`unzip -l` 核对内嵌 so；禁止 `find outputs/apk | head -1`。
 - 本机相关、需按环境修改：`local.properties`（sdk.dir）、`rust/.cargo/config.toml`（NDK 路径）。当前 `settings.gradle.kts` 无外部 composite build。
 
