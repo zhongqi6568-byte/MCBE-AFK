@@ -1,7 +1,7 @@
 # HANDOFF：be-afk 项目接手与改动指南
 
 > 面向完全的新手：照着本文可以编译、运行、调试，并完成常见的功能修改。
-> 当前版本：**0.9.79 / versionCode 91**（见 `android-compose/app/build.gradle.kts`；`minSdk = 29`，最低支持 Android 10）。
+> 当前版本：**0.9.80 / versionCode 92**（见 `android-compose/app/build.gradle.kts`；`minSdk = 29`，最低支持 Android 10）。
 > 支持协议：**1.21.0 ~ 1.21.130 与 1.26.0 ~ 1.26.70 全部正式版**（协议号 685 / 686 / 712 / 729 / 748 / 766 / 776 / 786 / 800 / 818 / 819 / 827 / 844 / 859 / 898 / 924 / 944 / 975 / 1001 / 2168 / 2169 / 2193 / 2225 / 2259）。
 
 ---
@@ -102,7 +102,7 @@
 └─ refs/bedrock-rs/               # 协议库 bedrock-rs（Rust path 依赖，需与 be-afk 保持兄弟目录关系；完整包附带，精简包不含）
 ```
 
-> 源码有两种分发包：**完整版**（`be-afk/` + `refs/bedrock-rs/`，`be-afk-source-full-<版本>.tar.gz`，本版为 `be-afk-source-full-0.9.79.tar.gz`）与**精简版**（只有 `be-afk/`，`be-afk-source-norefs-<版本>.tar.gz`，本版为 `be-afk-source-norefs-0.9.79.tar.gz`，已移除 `beafk.keystore`、`app/build.gradle.kts` 的签名配置与 refs）。精简版按 3.1.1 准备 refs 后即可正常编译。
+> 源码有两种分发包：**完整版**（`be-afk/` + `refs/bedrock-rs/`，`be-afk-source-full-<版本>.tar.gz`，本版为 `be-afk-source-full-0.9.80.tar.gz`）与**精简版**（只有 `be-afk/`，`be-afk-source-norefs-<版本>.tar.gz`，本版为 `be-afk-source-norefs-0.9.80.tar.gz`，已移除 `beafk.keystore`、`app/build.gradle.kts` 的签名配置与 refs）。精简版按 3.1.1 准备 refs 后即可正常编译。
 
 ---
 
@@ -309,8 +309,8 @@
 
 `refs/bedrock-rs` 是第三方协议库 [bedrock-rs](https://github.com/bedrock-crustaceans/bedrock-rs)（Apache-2.0）的本地副本，本工程对它打了 NBT 崩溃规避补丁（详见 `refs内核改动说明.md`）。两种分发包处理方式：
 
-- **完整版（`be-afk-source-full-0.9.79.tar.gz`）**：已自带 `refs/bedrock-rs`，解压后保持 `be-afk/` 与 `refs/` 同级即可，直接跳到 3.2 构建。
-- **精简版（`be-afk-source-norefs-0.9.79.tar.gz`，不含 refs，且已去除 keystore 与 release 签名配置）**：先任选一种方式把 refs 放到 `<项目根>/refs/bedrock-rs/`（与 `be-afk/` 同级）：
+- **完整版（`be-afk-source-full-0.9.80.tar.gz`）**：已自带 `refs/bedrock-rs`，解压后保持 `be-afk/` 与 `refs/` 同级即可，直接跳到 3.2 构建。
+- **精简版（`be-afk-source-norefs-0.9.80.tar.gz`，不含 refs，且已去除 keystore 与 release 签名配置）**：先任选一种方式把 refs 放到 `<项目根>/refs/bedrock-rs/`（与 `be-afk/` 同级）：
 
 ```bash
 cd <项目根>
@@ -687,7 +687,7 @@ adb logcat -d -s be_afk be_afk_auth AndroidRuntime | tail -n 100
 - **0.9.57 探测与协议反推**：`probe_nether` 对 `/v1/join` 任意 2xx（含真 BDS 的 200 空 body）都判定为 NetherNet；`NetworkSettings` 前收到 `LoginFailedServerOld/ClientOld` 时按方向自动轮试其它协议并记住成功协议（`proto_override` + `server_proto`）。
 - **0.9.58 可观测性**：日志首行打印 `BE挂机Bot v0.9.58 开始连接 host:port（协议 N）`；探测失败带 `HTTPS/HTTP 超时/无法连接/状态码` 明细；端口有 HTTP 响应但非 2xx 时 RakNet 失败后自动兜底尝试 NetherNet HTTP → HTTPS。
 - **本地验证结论**：BDS 1.26.60.6（`transport=nethernet`）`GET /v1/join` 为 `200` 空 body，App 同款探测/NetherNet 建连/登录链路可用；另将本地 BDS 切到 `transport=raknet` 时 App 同款 RakNet 客户端 11ms 握手成功（仅验证客户端实现，1.26.60 BDS 官方只支持 NetherNet）。
-- **源码分发（0.9.58 起）**：`be-afk-source-full-0.9.79.tar.gz`（`be-afk/` + `refs/bedrock-rs/`，保留原调试 keystore）与 `be-afk-source-norefs-0.9.79.tar.gz`（仅 `be-afk/`，已移除 `android-compose/beafk.keystore`、`app/build.gradle.kts` 的 `signingConfigs` 块与 `signingConfig` 赋值，release 产出未签名 APK；需自行配置签名，refs 需按 3.1.1 获取）。`refs/bedrock-rs` 相对上游的改动见 `refs内核改动说明.md`（补丁 `patches/bedrock-rs-afk.patch`，2026-12-27 复核与当前 refs 完全一致）。
+- **源码分发（0.9.58 起）**：`be-afk-source-full-0.9.80.tar.gz`（`be-afk/` + `refs/bedrock-rs/`，保留原调试 keystore）与 `be-afk-source-norefs-0.9.80.tar.gz`（仅 `be-afk/`，已移除 `android-compose/beafk.keystore`、`app/build.gradle.kts` 的 `signingConfigs` 块与 `signingConfig` 赋值，release 产出未签名 APK；需自行配置签名，refs 需按 3.1.1 获取）。`refs/bedrock-rs` 相对上游的改动见 `refs内核改动说明.md`（补丁 `patches/bedrock-rs-afk.patch`，2026-12-27 复核与当前 refs 完全一致）。
 - **0.9.59~0.9.61 首次启动使用须知**：`MainActivity.kt` 使用 COUI 原生 `OverlayDialog` + `DialogButtonBar`（放在 `App()` 的 Scaffold 内容层，与其它 COUI 弹窗一致）在首次启动时弹出权限说明、禁止使用刚注册 Microsoft 账号登录（建议注册 2~3 个月后再用）与免责声明；`不同意并退出`、返回键、点对话框外部关闭（`onDismissRequest`）均视为不同意，调用 `exitApp()`（`finishAndRemoveTask()` + `exitProcess(0)`）退出；「同意并前往授权」写入 `UiPrefs.acceptStatement`（`SharedPreferences("ui")` 的 `statement_accepted`）后调用 `openStoragePermissionPageIfNeeded()` 跳转/申请存储权限。原本启动即申请权限的逻辑改为仅已同意用户启动时按未授权情况触发；已同意用户不再弹窗。文案位于 `Lang.kt` 的 `statementTitle/statementContent/statementAgree/statementDisagree`（四语言）。历程：0.9.59 COUI `FullPageStatement` 全屏页 → 0.9.60 系统 `AlertDialog` → 0.9.61 改回 COUI 原生 `OverlayDialog`。版本 `0.9.58 / 70` → `0.9.61 / 73`。
 
 

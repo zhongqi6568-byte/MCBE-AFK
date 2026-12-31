@@ -4,9 +4,10 @@
 
 **Android Minecraft Bedrock Edition AFK Bot · 安卓我的世界基岩版挂机机器人**
 
-[![Version](https://img.shields.io/badge/version-0.9.79-blue?style=for-the-badge)](https://github.com/zhongqi6568-byte/MCBE-AFK/releases)
+[![Version](https://img.shields.io/badge/version-0.9.80-blue?style=for-the-badge)](https://github.com/zhongqi6568-byte/MCBE-AFK/releases)
 [![Platform](https://img.shields.io/badge/platform-Android%2010%2B-green?style=for-the-badge&logo=android)](https://developer.android.com)
 [![Platform](https://img.shields.io/badge/platform-Linux%20amd64%20%7C%20arm64-green?style=for-the-badge&logo=linux)](https://github.com/zhongqi6568-byte/MCBE-AFK)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%2B%20x64-green?style=for-the-badge&logo=windows)](https://www.microsoft.com/windows/windows-10)
 [![Protocol](https://img.shields.io/badge/protocol-1.21.0~1.26.70-orange?style=for-the-badge)](https://minecraft.wiki)
 [![License](https://img.shields.io/badge/license-Apache--2.0-red?style=for-the-badge)](LICENSE)
 
@@ -26,16 +27,17 @@
 
 ### 项目简介
 
-**MCBE-AFK** 是一个运行在 Android 10 及以上系统 / Linux 桌面系统的《我的世界》基岩版（Bedrock Edition）挂机 Bot 工具。  
+**MCBE-AFK** 是一个运行在 Android 10 及以上系统 / Linux 桌面系统 / Windows 10 及以上系统的《我的世界》基岩版（Bedrock Edition）挂机 Bot 工具。  
 Android 应用采用 **Kotlin + Jetpack Compose 界面外壳** 与 **Rust 协议内核（`libbe_afk.so`）** 的单进程架构，不做 3D 世界渲染，专注于低内存、高稳定性的多账号后台挂机。
 
-**支持平台（0.9.79）**
-- **Android 10+**：`be_afk_0.9.79_fixed.apk`（arm64-v8a，Kotlin + Jetpack Compose）
-- **Linux 桌面版（amd64 / arm64）**：`MCBE-AFK_0.9.79_amd64.deb` / `MCBE-AFK_0.9.79_arm64.deb`（Tauri 2 + Vue 3，侧边栏桌面布局，依赖 `libwebkit2gtk-4.1-0`、`libgtk-3-0`）；Linux 桌面版源码为 `mcbe-afk-linux/`，与 Android 版共用同一套 Rust 协议内核
+**支持平台（0.9.80）**
+- **Android 10+**：`be_afk_0.9.80_fixed.apk`（arm64-v8a，Kotlin + Jetpack Compose）
+- **Linux 桌面版（amd64 / arm64）**：`MCBE-AFK_0.9.80_amd64.deb` / `MCBE-AFK_0.9.80_arm64.deb`（Tauri 2 + Vue 3，侧边栏桌面布局，依赖 `libwebkit2gtk-4.1-0`、`libgtk-3-0`）；Linux 桌面版源码为 `mcbe-afk-linux/`，与 Android 版共用同一套 Rust 协议内核
+- **Windows 10 / 11（x64）**：采用同一套 `mcbe-afk-linux/` Tauri 2 + Vue 3 桌面工程构建（`x86_64-pc-windows-msvc`），使用系统 WebView2 运行时，侧边栏桌面布局、内置网页微软登录、按架构下载安装包并在资源管理器中定位等与 Linux 版一致
 
 - 作者：**zhongqi**
 - 仓库：<https://github.com/zhongqi6568-byte/MCBE-AFK>
-- 当前版本：**0.9.79**
+- 当前版本：**0.9.80**
 - 支持协议：**1.21.0 ~ 1.21.130 与 1.26.0 ~ 1.26.70**（1.21.0 / 1.21.1 / 1.21.2 / 1.21.3 / 1.21.20 / 1.21.30 / 1.21.40 / 1.21.50 / 1.21.60 / 1.21.70 / 1.21.80 / 1.21.90 / 1.21.93 / 1.21.100 / 1.21.111 / 1.21.120 / 1.21.130 / 1.26.0 / 1.26.10 / 1.26.20 / 1.26.30 / 1.26.40 / 1.26.44 / 1.26.45 / 1.26.50 / 1.26.60 / 1.26.70）
 
 ### 主要功能
@@ -129,16 +131,17 @@ be-afk/
 
 ### 專案簡介
 
-**MCBE-AFK** 是一個執行於 Android 10 以上系統 / Linux 桌面系統的《Minecraft》基岩版（Bedrock Edition）掛機 Bot 工具。  
+**MCBE-AFK** 是一個執行於 Android 10 以上系統 / Linux 桌面系統 / Windows 10 以上系統的《Minecraft》基岩版（Bedrock Edition）掛機 Bot 工具。  
 Android 應用採用 **Kotlin + Jetpack Compose 介面外殼** 與 **Rust 協定核心（`libbe_afk.so`）** 的單行程架構，不進行 3D 世界渲染，專注於低記憶體、高穩定性的多帳號背景掛機。
 
-**支援平台（0.9.79）**
-- **Android 10+**：`be_afk_0.9.79_fixed.apk`（arm64-v8a，Kotlin + Jetpack Compose）
-- **Linux 桌面版（amd64 / arm64）**：`MCBE-AFK_0.9.79_amd64.deb` / `MCBE-AFK_0.9.79_arm64.deb`（Tauri 2 + Vue 3，側邊欄桌面版面，相依 `libwebkit2gtk-4.1-0`、`libgtk-3-0`）；Linux 桌面版原始碼為 `mcbe-afk-linux/`，與 Android 版共用同一套 Rust 協定核心
+**支援平台（0.9.80）**
+- **Android 10+**：`be_afk_0.9.80_fixed.apk`（arm64-v8a，Kotlin + Jetpack Compose）
+- **Linux 桌面版（amd64 / arm64）**：`MCBE-AFK_0.9.80_amd64.deb` / `MCBE-AFK_0.9.80_arm64.deb`（Tauri 2 + Vue 3，側邊欄桌面版面，相依 `libwebkit2gtk-4.1-0`、`libgtk-3-0`）；Linux 桌面版原始碼為 `mcbe-afk-linux/`，與 Android 版共用同一套 Rust 協定核心
+- **Windows 10 / 11（x64）**：採用同一套 `mcbe-afk-linux/` Tauri 2 + Vue 3 桌面工程建置（`x86_64-pc-windows-msvc`），使用系統 WebView2 執行階段，側邊欄桌面版面、內建網頁微軟登入、依架構下載安裝包並在檔案總管中定位等與 Linux 版一致
 
 - 作者：**zhongqi**
 - 倉庫：<https://github.com/zhongqi6568-byte/MCBE-AFK>
-- 目前版本：**0.9.79**
+- 目前版本：**0.9.80**
 - 支援協定：**1.21.0 ~ 1.21.130 與 1.26.0 ~ 1.26.70**（1.21.0 / 1.21.1 / 1.21.2 / 1.21.3 / 1.21.20 / 1.21.30 / 1.21.40 / 1.21.50 / 1.21.60 / 1.21.70 / 1.21.80 / 1.21.90 / 1.21.93 / 1.21.100 / 1.21.111 / 1.21.120 / 1.21.130 / 1.26.0 / 1.26.10 / 1.26.20 / 1.26.30 / 1.26.40 / 1.26.44 / 1.26.45 / 1.26.50 / 1.26.60 / 1.26.70）
 
 ### 主要功能
@@ -232,16 +235,17 @@ be-afk/
 
 ### Introduction
 
-**MCBE-AFK** is an AFK bot tool for Minecraft Bedrock Edition running on Android 10+ and Linux desktop.  
+**MCBE-AFK** is an AFK bot tool for Minecraft Bedrock Edition running on Android 10+, Linux desktop, and Windows 10+.  
 The Android app uses a single-process architecture with a **Kotlin + Jetpack Compose UI shell** and a **Rust protocol core (`libbe_afk.so`)**, with no 3D world rendering, focusing on low memory usage and stable multi-account background AFK.
 
-**Supported platforms (0.9.79)**
-- **Android 10+**: `be_afk_0.9.79_fixed.apk` (arm64-v8a, Kotlin + Jetpack Compose)
-- **Linux desktop (amd64 / arm64)**: `MCBE-AFK_0.9.79_amd64.deb` / `MCBE-AFK_0.9.79_arm64.deb` (Tauri 2 + Vue 3, sidebar desktop layout, requires `libwebkit2gtk-4.1-0` and `libgtk-3-0`); Linux desktop source lives in `mcbe-afk-linux/` and shares the same Rust protocol core with Android
+**Supported platforms (0.9.80)**
+- **Android 10+**: `be_afk_0.9.80_fixed.apk` (arm64-v8a, Kotlin + Jetpack Compose)
+- **Linux desktop (amd64 / arm64)**: `MCBE-AFK_0.9.80_amd64.deb` / `MCBE-AFK_0.9.80_arm64.deb` (Tauri 2 + Vue 3, sidebar desktop layout, requires `libwebkit2gtk-4.1-0` and `libgtk-3-0`); Linux desktop source lives in `mcbe-afk-linux/` and shares the same Rust protocol core with Android
+- **Windows 10 / 11 (x64)**: built from the same `mcbe-afk-linux/` Tauri 2 + Vue 3 desktop project (`x86_64-pc-windows-msvc`), using the system WebView2 runtime, with the same sidebar layout, built-in Microsoft web sign-in, and architecture-aware installer download / Explorer reveal behavior as the Linux edition
 
 - Author: **zhongqi**
 - Repository: <https://github.com/zhongqi6568-byte/MCBE-AFK>
-- Current version: **0.9.79**
+- Current version: **0.9.80**
 - Supported protocols: **1.21.0 ~ 1.21.130 and 1.26.0 ~ 1.26.70** (1.21.0 / 1.21.1 / 1.21.2 / 1.21.3 / 1.21.20 / 1.21.30 / 1.21.40 / 1.21.50 / 1.21.60 / 1.21.70 / 1.21.80 / 1.21.90 / 1.21.93 / 1.21.100 / 1.21.111 / 1.21.120 / 1.21.130 / 1.26.0 / 1.26.10 / 1.26.20 / 1.26.30 / 1.26.40 / 1.26.44 / 1.26.45 / 1.26.50 / 1.26.60 / 1.26.70)
 
 ### Features
