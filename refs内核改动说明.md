@@ -7,7 +7,7 @@
 
 ## 零、怎么给上游原版打上这些改动（精简包没有 refs 时）
 
-完整版源码包（`be-afk-source-full-0.9.78.tar.gz`）已带打好补丁的 `refs/bedrock-rs`；**精简包（`be-afk-source-norefs-0.9.78.tar.gz`）只有 `be-afk/`（且已移除 keystore 与 release 签名配置），需按下面先准备 refs**（保持 `<项目根>/be-afk` 与 `<项目根>/refs/bedrock-rs` 同级）：
+完整版源码包（`be-afk-source-full-0.9.79.tar.gz`）已带打好补丁的 `refs/bedrock-rs`；**精简包（`be-afk-source-norefs-0.9.79.tar.gz`）只有 `be-afk/`（且已移除 keystore 与 release 签名配置），需按下面先准备 refs**（保持 `<项目根>/be-afk` 与 `<项目根>/refs/bedrock-rs` 同级）：
 
 ```bash
 cd <项目根>
